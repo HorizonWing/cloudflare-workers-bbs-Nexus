@@ -67,13 +67,32 @@ export function homePage(
   <div class="topic-list">${list}</div>
   ${pagination(ctx, data.page, data.totalPages, '/', new URLSearchParams(data.sort !== 'latest' ? { sort: data.sort } : {}))}`;
 
-  // 首页 description 用「站名 · 标语」这种自然一句，而不是空或标题重复
+  // 站点级结构化数据：WebSite + SearchAction（搜索表单的参数名就是 q）
+  const origin = ctx.url.origin;
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: ctx.siteName,
+    url: `${origin}/`,
+    description: ctx.t('seo.homeDesc', { site: ctx.siteName }),
+    potentialAction: {
+      '@type': 'SearchAction',
+      // 只写路由真实支持的取参方式：/search?q={搜索词}
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: `${origin}/search?q={search_term_string}`,
+      },
+      'query-input': 'required name=search_term_string',
+    },
+  };
+
   return layout(ctx, {
     body,
     sidebar: data.sidebar,
     title: undefined,
     description: ctx.t('seo.homeDesc', { site: ctx.siteName }),
     active: data.sort === 'hot' ? 'hot' : 'home',
+    jsonLd,
   });
 }
 
@@ -168,12 +187,40 @@ export function categoryPage(
 
   // 标题带板块名；描述优先用板块自己的简介，没有就给一句自然的通用描述
   const categoryLabel = categoryName(c, ctx.locale);
+  const catUrl = `${ctx.url.origin}/c/${c.slug}`;
+  const catDesc = categoryDesc(c, ctx.locale) || ctx.t('seo.categoryDesc', { name: categoryLabel, n: c.topic_count });
+
+  // CollectionPage：条目就是本页真实渲染的主题，顺序与页面一致
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: categoryLabel,
+    url: catUrl,
+    description: catDesc,
+    isPartOf: { '@type': 'WebSite', name: ctx.siteName, url: `${ctx.url.origin}/` },
+    ...(data.topics.length
+      ? {
+          mainEntity: {
+            '@type': 'ItemList',
+            numberOfItems: data.topics.length,
+            itemListElement: data.topics.map((t, i) => ({
+              '@type': 'ListItem',
+              position: i + 1,
+              url: `${ctx.url.origin}/t/${t.id}`,
+              name: t.title,
+            })),
+          },
+        }
+      : {}),
+  };
+
   return layout(ctx, {
     body,
     title: `${categoryLabel} · ${ctx.t('nav.categories')}`,
-    description: categoryDesc(c, ctx.locale) || ctx.t('seo.categoryDesc', { name: categoryLabel, n: c.topic_count }),
+    description: catDesc,
     sidebar: data.sidebar,
     feed: { rss: `/c/${c.slug}/feed.xml`, atom: `/c/${c.slug}/feed.atom`, title: categoryLabel },
+    jsonLd,
   });
 }
 
@@ -518,6 +565,11 @@ export function postCard(
         <button class="btn-text" type="button" data-share="${e(ctx.url.origin)}/t/${topic.id}#p${post.id}">${icon('share', 15)}${e(
           ctx.t('action.share'),
         )}</button>
+        <button class="btn-text" type="button" data-copy-link="${e(ctx.url.origin)}/t/${topic.id}#p${post.id}"
+          data-copied-label="${e(ctx.t('topic.linkCopied'))}" data-failed-label="${e(ctx.t('topic.copyFailed'))}">${icon(
+            'link',
+            15,
+          )}${e(ctx.t('topic.copyLink'))}</button>
         ${
           ctx.user && ctx.user.id !== post.author_id
             ? `<details class="report-menu">
@@ -596,16 +648,21 @@ export function composePage(
           <div class="composer-tools">
             ${
               imgbedEnabled(ctx.env)
-                ? `<button type="button" class="tool-btn" data-image-upload title="${e(ctx.t('compose.image'))}" aria-label="${e(
-                    ctx.t('compose.image'),
+                ? `<button type="button" class="tool-btn" data-image-upload title="${e(ctx.t('editor.image'))}" aria-label="${e(
+                    ctx.t('editor.image'),
                   )}">${icon('image', 15)}</button>`
                 : ''
             }
-            <button type="button" class="tool-btn" data-markdown="bold" title="Bold">${icon('bold', 15)}</button>
-            <button type="button" class="tool-btn" data-markdown="code" title="Code">${icon('code', 15)}</button>
-            <button type="button" class="tool-btn" data-markdown="quote" title="Quote">${icon('quote', 15)}</button>
-            <button type="button" class="tool-btn" data-markdown="list" title="List">${icon('listIcon', 15)}</button>
-            <button type="button" class="tool-btn" data-preview-toggle title="${e(ctx.t('compose.preview'))}">${icon('eye', 15)}</button>
+            <button type="button" class="tool-btn" data-markdown="bold" title="${e(ctx.t('editor.bold'))}" aria-label="${e(ctx.t('editor.bold'))}">${icon('bold', 15)}</button>
+            <button type="button" class="tool-btn" data-markdown="italic" title="${e(ctx.t('editor.italic'))}" aria-label="${e(ctx.t('editor.italic'))}">${icon('italic', 15)}</button>
+            <button type="button" class="tool-btn" data-markdown="link" title="${e(ctx.t('editor.link'))}" aria-label="${e(ctx.t('editor.link'))}"
+              data-link-prompt="${e(ctx.t('editor.linkPrompt'))}" data-text-prompt="${e(ctx.t('editor.textPrompt'))}" data-link-invalid="${e(ctx.t('editor.linkInvalid'))}">${icon('link2', 15)}</button>
+            <button type="button" class="tool-btn" data-markdown="code" title="${e(ctx.t('editor.code'))}" aria-label="${e(ctx.t('editor.code'))}">${icon('code', 15)}</button>
+            <button type="button" class="tool-btn" data-markdown="codeblock" title="${e(ctx.t('editor.codeBlock'))}" aria-label="${e(ctx.t('editor.codeBlock'))}">${icon('codeBlock', 15)}</button>
+            <button type="button" class="tool-btn" data-markdown="quote" title="${e(ctx.t('editor.quote'))}" aria-label="${e(ctx.t('editor.quote'))}">${icon('quote', 15)}</button>
+            <button type="button" class="tool-btn" data-markdown="list" title="${e(ctx.t('editor.bulletList'))}" aria-label="${e(ctx.t('editor.bulletList'))}">${icon('listIcon', 15)}</button>
+            <button type="button" class="tool-btn" data-markdown="olist" title="${e(ctx.t('editor.orderList'))}" aria-label="${e(ctx.t('editor.orderList'))}">1.</button>
+            <button type="button" class="tool-btn" data-preview-toggle title="${e(ctx.t('editor.preview'))}" aria-label="${e(ctx.t('editor.preview'))}">${icon('eye', 15)}</button>
           </div>
         </div>
         <textarea class="textarea" id="content" name="content" data-preview-area rows="12" required minlength="10" maxlength="20000"
@@ -657,16 +714,21 @@ export function editPage(
   const tools = `<div class="composer-tools">
       ${
         imgbedEnabled(ctx.env)
-          ? `<button type="button" class="tool-btn" data-image-upload title="${e(ctx.t('compose.image'))}" aria-label="${e(
-              ctx.t('compose.image'),
+          ? `<button type="button" class="tool-btn" data-image-upload title="${e(ctx.t('editor.image'))}" aria-label="${e(
+              ctx.t('editor.image'),
             )}">${icon('image', 15)}</button>`
           : ''
       }
-      <button type="button" class="tool-btn" data-markdown="bold" title="Bold">${icon('bold', 15)}</button>
-      <button type="button" class="tool-btn" data-markdown="code" title="Code">${icon('code', 15)}</button>
-      <button type="button" class="tool-btn" data-markdown="quote" title="Quote">${icon('quote', 15)}</button>
-      <button type="button" class="tool-btn" data-markdown="list" title="List">${icon('listIcon', 15)}</button>
-      <button type="button" class="tool-btn" data-preview-toggle title="${e(ctx.t('compose.preview'))}">${icon('eye', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="bold" title="${e(ctx.t('editor.bold'))}" aria-label="${e(ctx.t('editor.bold'))}">${icon('bold', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="italic" title="${e(ctx.t('editor.italic'))}" aria-label="${e(ctx.t('editor.italic'))}">${icon('italic', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="link" title="${e(ctx.t('editor.link'))}" aria-label="${e(ctx.t('editor.link'))}"
+              data-link-prompt="${e(ctx.t('editor.linkPrompt'))}" data-text-prompt="${e(ctx.t('editor.textPrompt'))}" data-link-invalid="${e(ctx.t('editor.linkInvalid'))}">${icon('link2', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="code" title="${e(ctx.t('editor.code'))}" aria-label="${e(ctx.t('editor.code'))}">${icon('code', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="codeblock" title="${e(ctx.t('editor.codeBlock'))}" aria-label="${e(ctx.t('editor.codeBlock'))}">${icon('codeBlock', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="quote" title="${e(ctx.t('editor.quote'))}" aria-label="${e(ctx.t('editor.quote'))}">${icon('quote', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="list" title="${e(ctx.t('editor.bulletList'))}" aria-label="${e(ctx.t('editor.bulletList'))}">${icon('listIcon', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="olist" title="${e(ctx.t('editor.orderList'))}" aria-label="${e(ctx.t('editor.orderList'))}">1.</button>
+      <button type="button" class="tool-btn" data-preview-toggle title="${e(ctx.t('editor.preview'))}" aria-label="${e(ctx.t('editor.preview'))}">${icon('eye', 15)}</button>
     </div>`;
 
   const body = `<div class="compose-wrap">
@@ -898,7 +960,28 @@ export function profilePage(
           }</div>`
     }`;
 
-  return layout(ctx, { body, title: p.display_name, description: p.bio || undefined });
+  // Person：只写页面上真实存在且公开的字段；没有官网 / 头像就不写对应键
+  const personUrl = `${ctx.url.origin}/u/${p.username}`;
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: p.display_name,
+    alternateName: p.username,
+    url: personUrl,
+    ...(p.bio ? { description: p.bio } : {}),
+    ...(p.website ? { sameAs: [p.website] } : {}),
+    ...(p.location ? { homeLocation: { '@type': 'Place', name: p.location } } : {}),
+    ...(p.avatar_url ? { image: p.avatar_url } : {}),
+    // 加入时间与发帖数是公共主页上可见的数字
+    ...(p.created_at ? { memberOf: { '@type': 'Organization', name: ctx.siteName, url: `${ctx.url.origin}/` } } : {}),
+  };
+
+  return layout(ctx, {
+    body,
+    title: p.display_name,
+    description: p.bio || undefined,
+    jsonLd,
+  });
 }
 
 /* ------------------------------------------------------------------ 关注板块管理 */

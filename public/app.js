@@ -404,6 +404,49 @@
     if (!window.confirm(form.getAttribute('data-confirm'))) e.preventDefault();
   });
 
+  /* ---------------------------------------------------------------- copy floor link */
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-copy-link]');
+    if (!btn) return;
+    e.preventDefault();
+    var url = btn.getAttribute('data-copy-link');
+    var okMsg = btn.getAttribute('data-copied-label') || 'Link copied';
+    var failMsg = btn.getAttribute('data-failed-label') || 'Copy failed';
+
+    var done = function (ok) {
+      if (ok) toast(okMsg);
+      else toast(failMsg, 'error');
+    };
+
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(url).then(
+        function () {
+          done(true);
+        },
+        function () {
+          done(false);
+        },
+      );
+      return;
+    }
+    // 非安全上下文（http 局域网）下 clipboard 不可用，退回 selection 方案
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = url;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      done(ok);
+    } catch (err) {
+      done(false);
+    }
+  });
+
   /* ---------------------------------------------------------------- share */
 
   document.addEventListener('click', function (e) {
@@ -679,13 +722,45 @@
 
   /* ---------------------------------------------------------------- markdown toolbar */
 
+  /**
+   * 在选区两侧插入标记，并把光标放在「用户接下来要打字的地方」：
+   *   - 有选中文字：包住它，之后选中这段（方便继续替换）
+   *   - 没有选中：把光标塞进两个标记之间
+   */
   function wrapSelection(el, before, after) {
     var start = el.selectionStart;
     var end = el.selectionEnd;
-    var selected = el.value.slice(start, end) || '';
+    var selected = el.value.slice(start, end);
     el.value = el.value.slice(0, start) + before + selected + after + el.value.slice(end);
-    el.selectionStart = start + before.length;
-    el.selectionEnd = start + before.length + selected.length;
+    var caret = start + before.length;
+    el.selectionStart = caret;
+    el.selectionEnd = caret + selected.length;
+    el.dispatchEvent(new Event('input'));
+    el.focus();
+  }
+
+  /** 按行前缀插入（列表 / 引用）：逐行加前缀，光标落到最后一行末尾 */
+  function prefixLines(el, prefix) {
+    var start = el.selectionStart;
+    var end = el.selectionEnd;
+    var head = el.value.slice(0, start);
+    var body = el.value.slice(start, end) || '';
+    var tail = el.value.slice(end);
+    // 从行首开始加前缀，避免插在行中间
+    var lineStart = head.lastIndexOf('\n') + 1;
+    var before = el.value.slice(0, lineStart);
+    var target = el.value.slice(lineStart, end) || '';
+    var lines = target.split('\n');
+    var out = lines
+      .map(function (line, i) {
+        // 有序列表按 1. 2. 3. 编号，其余用固定前缀
+        return (prefix === '1. ' ? i + 1 + '. ' : prefix) + line;
+      })
+      .join('\n');
+    el.value = before + out + tail;
+    var caret = (before + out).length;
+    el.selectionStart = caret;
+    el.selectionEnd = caret;
     el.dispatchEvent(new Event('input'));
     el.focus();
   }
@@ -697,10 +772,45 @@
     if (!el) return;
     e.preventDefault();
     var kind = btn.getAttribute('data-markdown');
+    var start = el.selectionStart;
+    var end = el.selectionEnd;
+    var selected = el.value.slice(start, end);
+
     if (kind === 'bold') wrapSelection(el, '**', '**');
-    if (kind === 'code') wrapSelection(el, '`', '`');
-    if (kind === 'quote') wrapSelection(el, '> ', '');
-    if (kind === 'list') wrapSelection(el, '- ', '');
+    else if (kind === 'italic') wrapSelection(el, '*', '*');
+    else if (kind === 'code') wrapSelection(el, '`', '`');
+    else if (kind === 'quote') prefixLines(el, '> ');
+    else if (kind === 'list') prefixLines(el, '- ');
+    else if (kind === 'olist') prefixLines(el, '1. ');
+    else if (kind === 'codeblock') {
+      // 代码块独立成段：前后补空行，光标落在语言标记后
+      var before = el.value.slice(0, start);
+      var lead = before && !/\n$/.test(before) ? '\n' : '';
+      var body = selected || '';
+      var block = lead + '```\n' + body + (body ? '\n' : '') + '```\n';
+      el.value = before + block + el.value.slice(end);
+      var caret = start + lead.length + 3 + (body ? body.length + 1 : 0);
+      el.selectionStart = caret;
+      el.selectionEnd = caret;
+      el.dispatchEvent(new Event('input'));
+      el.focus();
+    } else if (kind === 'link') {
+      var url = window.prompt(btn.getAttribute('data-link-prompt') || 'https://');
+      if (!url) return;
+      var text = selected || window.prompt(btn.getAttribute('data-text-prompt') || '') || url;
+      // 只接受 http(s) 与站内路径，与渲染器的白名单保持一致
+      if (!/^(https?:\/\/|\/)/i.test(url)) {
+        toast(btn.getAttribute('data-link-invalid') || 'Only http(s) links', 'error');
+        return;
+      }
+      var md = '[' + text + '](' + url + ')';
+      el.value = el.value.slice(0, start) + md + el.value.slice(end);
+      var pos = start + md.length;
+      el.selectionStart = pos;
+      el.selectionEnd = pos;
+      el.dispatchEvent(new Event('input'));
+      el.focus();
+    }
   });
 
   /* ---------------------------------------------------------------- image upload */
