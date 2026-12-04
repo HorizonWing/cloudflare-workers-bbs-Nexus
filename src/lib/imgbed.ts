@@ -58,8 +58,9 @@ export function imgbedConfig(env: Env): ImgbedConfig | null {
   };
 }
 
+/** 编辑器的上传入口：站内 R2 优先，其次才是外部图床 */
 export function imgbedEnabled(env: Env): boolean {
-  return imgbedConfig(env) !== null;
+  return !!env.UPLOADS || imgbedConfig(env) !== null;
 }
 
 /** 从各种可能的响应结构里找出图片地址 */

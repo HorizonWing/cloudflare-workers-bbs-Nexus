@@ -18,6 +18,7 @@ import {
 import { dispatch } from './router';
 import { guardRequest, tooManyRequests } from './lib/botguard';
 import { errorPage } from './views/pages';
+import { serveMedia } from './routes/media';
 
 // 路由注册（副作用导入）
 import './routes/home';
@@ -147,7 +148,8 @@ export default {
     // 第二道闸：请求限流
     // 优先用 Workers 原生 Rate Limiting binding（计数强一致、不碰 D1）；
     // 本地开发没有该 binding 时，回退到 Cache API / 内存桶。
-    if (path !== '/healthz') {
+    // 图片按页批量加载，走限流会让一页 10 张图直接打满配额，这里放行
+    if (path !== '/healthz' && !path.startsWith('/media/')) {
       const scope = path === '/search' ? 'search' : path.startsWith('/api/') ? 'api-get' : 'page';
       const signedIn = !!getCookie(req, 'bbs_sess');
       const ip = clientIp(req);
@@ -192,6 +194,12 @@ export default {
       }
 
       const method = req.method === 'HEAD' ? 'GET' : req.method;
+
+      // 站内图片：对象键自带 2026/12/ 前缀（多段路径），不走按段数匹配的 router
+      if (method === 'GET' && path.startsWith('/media/')) {
+        const media = await serveMedia(env, path);
+        if (media) return withSecurityHeaders(media);
+      }
 
       // 语言切换（必须在路由分发之前处理，否则会被 404 拦截）
       if (path.startsWith('/lang/') && method === 'GET') {

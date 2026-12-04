@@ -1,0 +1,123 @@
+import type { Env } from '../env';
+
+/**
+ * 站内图片存储（Cloudflare R2）
+ *
+ * 与 imgbed.ts 的区别：那个是外部图床（需要别人的认证码），这个是本站自己的
+ * R2 bucket，不依赖任何第三方。
+ *
+ * 关键取舍：
+ *   - 不开 r2.dev 公开访问，图片一律经 Worker 的 /media/:key 读出。多一层 Worker
+ *     调用，但换来可控的缓存头、可按 key 下线单张图、以及不给 bucket 暴露公共域名。
+ *   - 对象键随机生成，不用原始文件名：避免路径可猜和同名覆盖，也避免文件名里
+ *     混入奇怪字符。
+ *   - 只接受 jpg / png / webp / gif，单张 ≤ 5MB。
+ */
+
+export const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
+export const UPLOAD_MAX_MB = 5;
+/** 每人每天的图片配额 */
+export const UPLOAD_DAILY_QUOTA = 20;
+
+export const ALLOWED_IMAGE_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+
+export function uploadsEnabled(env: Env): boolean {
+  return !!env.UPLOADS;
+}
+
+/** 扩展名 → MIME，读取时用；只列允许的四种，避免响应一个不该出现的类型 */
+const EXT_MIME: Record<string, string> = {
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+};
+
+/** 随机对象键：按年月分目录，便于以后按前缀批量清理 */
+export function makeObjectKey(ext: string): string {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  const rand = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  const d = new Date();
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  return `${yyyy}/${mm}/${rand}.${ext}`;
+}
+
+/** 校验对象键形状，防止路径穿越之类的怪输入进到 R2 查询 */
+export function isValidObjectKey(key: string): boolean {
+  return /^\d{4}\/\d{2}\/[0-9a-f]{16,32}\.(jpg|png|webp|gif)$/.test(key);
+}
+
+export function mimeForKey(key: string): string {
+  const ext = key.slice(key.lastIndexOf('.') + 1).toLowerCase();
+  return EXT_MIME[ext] || 'application/octet-stream';
+}
+
+/** 从文件头识别真实类型，不信任客户端给的 Content-Type */
+export function sniffImageType(bytes: Uint8Array): string | null {
+  if (bytes.length < 12) return null;
+  // PNG
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
+  // JPEG
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  // GIF87a / GIF89a
+  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return 'image/gif';
+  // WEBP: RIFF....WEBP
+  if (
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
+
+/** 读取 PNG / GIF / JPEG / WebP 的宽高，拿不到就返回 null（不阻断上传） */
+export function imageSize(bytes: Uint8Array, mime: string): { width: number; height: number } | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  try {
+    if (mime === 'image/png' && bytes.length >= 24) {
+      // IHDR 紧跟 8 字节签名 + 4 字节长度 + 4 字节类型
+      return { width: view.getUint32(16), height: view.getUint32(20) };
+    }
+    if (mime === 'image/gif' && bytes.length >= 10) {
+      return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
+    }
+    if (mime === 'image/jpeg') {
+      // 扫段找 SOF0/1/2
+      let i = 2;
+      while (i + 9 < bytes.length) {
+        if (bytes[i] !== 0xff) {
+          i++;
+          continue;
+        }
+        const marker = bytes[i + 1];
+        const len = view.getUint16(i + 2);
+        if (marker >= 0xc0 && marker <= 0xc3) {
+          return { height: view.getUint16(i + 5), width: view.getUint16(i + 7) };
+        }
+        i += 2 + len;
+      }
+      return null;
+    }
+    if (mime === 'image/webp' && bytes.length >= 30) {
+      // VP8X 扩展格式
+      if (bytes[12] === 0x56 && bytes[13] === 0x50 && bytes[14] === 0x38 && bytes[15] === 0x58) {
+        const w = 1 + ((bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)) & 0xffffff);
+        const h = 1 + ((bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)) & 0xffffff);
+        return { width: w, height: h };
+      }
+      // VP8 / VP8L 简单格式：宽高在 26/28 附近，读不出来就算了
+      return null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}

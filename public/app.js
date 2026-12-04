@@ -603,7 +603,7 @@
   /* ---------------------------------------------------------------- image upload */
 
   // 服务端上限见 IMGBED_MAX_MB，这里只做提前提示
-  var IMG_MAX_MB = 8;
+  var IMG_MAX_MB = 5;
 
   function composerTarget(node) {
     var form = node.closest('form');
@@ -635,7 +635,9 @@
       not_configured: '图床未配置 / Image host not configured',
       no_file: '没有选择文件 / No file selected',
       too_large: '图片超过 ' + (data.maxMb || IMG_MAX_MB) + 'MB / Image too large',
-      bad_type: '仅支持图片 / Images only',
+      bad_type: '仅支持 JPG / PNG / WebP / GIF / JPG, PNG, WebP or GIF only',
+      quota_exceeded: '今天的上传额度已用完 / Daily upload quota reached',
+      storage_error: '存储写入失败，请重试 / Storage write failed',
       auth: '图床认证失败，请检查认证码 / Image host auth failed',
       timeout: '上传超时，请重试 / Upload timed out',
       rate_limited: '上传太频繁，请稍后再试 / Too many uploads',

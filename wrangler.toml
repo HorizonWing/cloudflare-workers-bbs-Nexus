@@ -19,6 +19,12 @@ database_name = "cf-bbs"
 database_id = "8fcc1f8f-2963-4c2b-a571-689eca5caf09"
 migrations_dir = "migrations"
 
+# 站内图片上传：对象存储不开公共域名，统一走 Worker 的 /media/:key 读取，
+# 这样能控制缓存头、随时下线某张图，也不必给 bucket 开 r2.dev 公开访问。
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "cf-bbs-uploads"
+
 [vars]
 SITE_NAME = "Nexus"
 SITE_TAGLINE = "轻量 · 开放 · 属于你的社区"

@@ -1235,3 +1235,61 @@ export function isMuted(user: { muted_until?: number | null }): boolean {
 }
 
 export type { Category, Post, Topic, TopicRow, User };
+
+/* ------------------------------------------------------------------ 上传记录 */
+
+export interface UploadRow {
+  id: number;
+  key: string;
+  uploader_id: string;
+  filename: string;
+  mime: string;
+  bytes: number;
+  width: number | null;
+  height: number | null;
+  created_at: number;
+}
+
+/** 某用户在 [since, now) 内已上传的张数，用于每日配额 */
+export async function countUploadsSince(env: Env, userId: string, since: number): Promise<number> {
+  const row = await first<{ n: number }>(
+    env,
+    'SELECT COUNT(*) AS n FROM uploads WHERE uploader_id = ? AND created_at >= ?',
+    userId,
+    since,
+  );
+  return row?.n ?? 0;
+}
+
+export async function recordUpload(
+  env: Env,
+  input: {
+    key: string;
+    uploaderId: string;
+    filename: string;
+    mime: string;
+    bytes: number;
+    width?: number | null;
+    height?: number | null;
+  },
+): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO uploads (key, uploader_id, filename, mime, bytes, width, height, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      input.key,
+      input.uploaderId,
+      input.filename.slice(0, 120),
+      input.mime,
+      input.bytes,
+      input.width ?? null,
+      input.height ?? null,
+      Date.now(),
+    )
+    .run();
+}
+
+export async function getUpload(env: Env, key: string): Promise<UploadRow | null> {
+  return first<UploadRow>(env, 'SELECT * FROM uploads WHERE key = ?', key);
+}

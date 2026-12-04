@@ -7,6 +7,8 @@ export interface RateLimitBinding {
 
 export interface Env {
   DB: D1Database;
+  /** 站内图片存储（R2）。未配置时 /api/upload 回退到外部图床或直接关闭 */
+  UPLOADS?: R2Bucket;
   SESSION_SECRET: string;
   SITE_NAME?: string;
   SITE_TAGLINE?: string;

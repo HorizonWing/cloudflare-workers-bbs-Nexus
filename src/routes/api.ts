@@ -1,5 +1,25 @@
 import { get, post } from '../router';
-import { toggleBookmark, toggleCategoryFollow, toggleFollow, toggleLike, getTopic, saveDraft } from '../lib/db';
+import {
+  toggleBookmark,
+  toggleCategoryFollow,
+  toggleFollow,
+  toggleLike,
+  getTopic,
+  saveDraft,
+  countUploadsSince,
+  recordUpload,
+} from '../lib/db';
+import type { Ctx } from '../types';
+import {
+  ALLOWED_IMAGE_TYPES,
+  UPLOAD_DAILY_QUOTA,
+  UPLOAD_MAX_BYTES,
+  UPLOAD_MAX_MB,
+  imageSize,
+  makeObjectKey,
+  sniffImageType,
+  uploadsEnabled,
+} from '../lib/uploads';
 import { renderMarkdown } from '../lib/markdown';
 import { imgbedConfig, uploadToImgbed } from '../lib/imgbed';
 import { clusterRateLimit, rateLimit } from '../lib/utils';
@@ -133,34 +153,46 @@ post('/api/preview', async (ctx) => {
 post('/api/upload', async (ctx) => {
   if (!ctx.user) return ctx.json({ ok: false, error: 'unauthorized' }, 401);
 
+  // 站内 R2 优先；只有两者都没配才算「未配置」
+  const useR2 = uploadsEnabled(ctx.env);
   const config = imgbedConfig(ctx.env);
-  if (!config) return ctx.json({ ok: false, error: 'not_configured' }, 503);
+  if (!useR2 && !config) return ctx.json({ ok: false, error: 'not_configured' }, 503);
 
   const entry = ctx.form?.get('file');
   const file = entry && typeof entry === 'object' && 'arrayBuffer' in entry ? (entry as File) : null;
   if (!file || typeof file.size !== 'number' || file.size === 0) {
     return ctx.json({ ok: false, error: 'no_file' }, 400);
   }
-  if (file.size > config.maxBytes) {
-    return ctx.json({ ok: false, error: 'too_large', maxMb: config.maxMb }, 413);
-  }
-  if (!/^image\/(png|jpe?g|gif|webp|avif|svg\+xml|bmp|heic|heif)$/i.test(file.type || '')) {
-    return ctx.json({ ok: false, error: 'bad_type' }, 415);
+
+  // 单张 5MB 上限（R2 与外部图床统一按这个标准，避免两套限制让人困惑）
+  const maxBytes = useR2 ? UPLOAD_MAX_BYTES : config!.maxBytes;
+  const maxMb = useR2 ? UPLOAD_MAX_MB : config!.maxMb;
+  if (file.size > maxBytes) {
+    return ctx.json({ ok: false, error: 'too_large', maxMb }, 413);
   }
 
-  // 每人 30 张 / 10 分钟（图床额度有限，防止被当成公共图床刷）
-  const key = `upload:${ctx.user.id}`;
+  // 每人 30 张 / 10 分钟：拦突发，与下面的每日配额配合
+  const burstKey = `upload:${ctx.user.id}`;
   let verdict: { ok: boolean; retryAfter: number };
   try {
-    verdict = await clusterRateLimit(key, 30, 600);
+    verdict = await clusterRateLimit(burstKey, 30, 600);
   } catch {
-    verdict = rateLimit(key, 30, 600_000);
+    verdict = rateLimit(burstKey, 30, 600_000);
   }
   if (!verdict.ok) {
     return ctx.json({ ok: false, error: 'rate_limited', retryAfter: verdict.retryAfter }, 429);
   }
 
-  const result = await uploadToImgbed(config, file);
+  // 站内 R2 优先：不依赖第三方，且能按用户计每日配额
+  if (useR2) {
+    return uploadToR2(ctx, file, maxBytes, maxMb);
+  }
+
+  if (!/^image\/(png|jpe?g|gif|webp|avif|svg\+xml|bmp|heic|heif)$/i.test(file.type || '')) {
+    return ctx.json({ ok: false, error: 'bad_type' }, 415);
+  }
+
+  const result = await uploadToImgbed(config!, file);
   if (!result.ok) {
     return ctx.json({ ok: false, error: result.error }, result.status || 502);
   }
@@ -168,6 +200,58 @@ post('/api/upload', async (ctx) => {
   const alt = (file.name || 'image').replace(/[[\]]/g, '').slice(0, 60);
   return ctx.json({ ok: true, url: result.url, markdown: `![${alt}](${result.url})` });
 });
+
+/**
+ * 站内 R2 上传：文件名随机化、按真实文件头校验类型、记元数据、返回可直接插入的 Markdown。
+ */
+async function uploadToR2(ctx: Ctx, file: File, maxBytes: number, maxMb: number): Promise<Response> {
+  const uploader = ctx.user!;
+
+  // 每日配额：按本地上一天的 0 点算自然日
+  const now = new Date();
+  const dayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const usedToday = await countUploadsSince(ctx.env, uploader.id, dayStart);
+  if (usedToday >= UPLOAD_DAILY_QUOTA) {
+    return ctx.json({ ok: false, error: 'quota_exceeded', quota: UPLOAD_DAILY_QUOTA }, 429);
+  }
+
+  const buf = new Uint8Array(await file.arrayBuffer());
+  if (buf.byteLength > maxBytes) {
+    return ctx.json({ ok: false, error: 'too_large', maxMb }, 413);
+  }
+
+  // 不信客户端的 Content-Type，按文件头判断
+  const mime = sniffImageType(buf);
+  if (!mime || !ALLOWED_IMAGE_TYPES[mime]) {
+    return ctx.json({ ok: false, error: 'bad_type' }, 415);
+  }
+
+  const key = makeObjectKey(ALLOWED_IMAGE_TYPES[mime]);
+  const size = imageSize(buf, mime);
+
+  try {
+    await ctx.env.UPLOADS!.put(key, buf, {
+      httpMetadata: { contentType: mime, cacheControl: 'public, max-age=31536000, immutable' },
+    });
+  } catch (err) {
+    console.error('r2_put_failed', err);
+    return ctx.json({ ok: false, error: 'storage_error' }, 502);
+  }
+
+  await recordUpload(ctx.env, {
+    key,
+    uploaderId: uploader.id,
+    filename: file.name || '',
+    mime,
+    bytes: buf.byteLength,
+    width: size?.width ?? null,
+    height: size?.height ?? null,
+  });
+
+  const url = `/media/${key}`;
+  const alt = (file.name || 'image').replace(/[[\]]/g, '').slice(0, 60);
+  return ctx.json({ ok: true, url, markdown: `![${alt}](${url})`, width: size?.width, height: size?.height });
+}
 
 post('/api/report', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login');
