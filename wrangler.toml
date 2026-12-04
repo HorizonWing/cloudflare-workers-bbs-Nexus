@@ -32,8 +32,8 @@ ALLOW_REGISTRATION = "true"
 # PBKDF2 迭代次数。免费版 Workers CPU 上限较低时可下调到 50000
 PASSWORD_ITERATIONS = "100000"
 
-# 外部图床（Sanyue ImgHub / CloudFlare-ImgBed 系）：编辑器里上传图片后自动插入 Markdown
-# 同时配置 IMGBED_AUTH_CODE（secret）才会启用；删掉本行则关闭图片上传入口
+# 外部图床（可选，属于旧方案）：站内 R2 上传已经可用，这里只在未绑定 UPLOADS 时才生效。
+# 同时配置 IMGBED_AUTH_CODE（secret）才会启用；删掉本行则关闭外部图床回退。
 IMGBED_URL = "https://img.lovou.eu.org"
 # IMGBED_FOLDER = "bbs"
 # IMGBED_CHANNEL = "telegram"
