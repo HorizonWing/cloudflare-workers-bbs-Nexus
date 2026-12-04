@@ -203,6 +203,8 @@ ${
 <script>(function(){try{var t=localStorage.getItem('cfbbs-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script>
 </head>
 <body class="${bodyClass}"${ctx.user ? ' data-auth="1"' : ''}>
+<div id="lbLabels" hidden
+  data-title="${e(ctx.t('lightbox.title'))}" data-close="${e(ctx.t('lightbox.close'))}"></div>
 <a class="skip-link" href="#main">${ctx.locale === 'zh-CN' ? '跳到主要内容' : 'Skip to content'}</a>
 ${header(ctx, opts.active)}
 <div class="container shell ${opts.sidebar ? 'has-sidebar' : ''}">

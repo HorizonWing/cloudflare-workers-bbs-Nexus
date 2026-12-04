@@ -57,10 +57,18 @@ function withSecurityHeaders(res: Response): Response {
 }
 
 function rateRule(path: string, method: string): { key: string; limit: number; window: number } | null {
+  if (method === 'GET') {
+    // 未登录也能调的读接口：给一个宽松但存在的上限，防止被当成免费搜索/枚举接口
+    if (path === '/api/users/suggest') return { key: 'suggest', limit: 60, window: 60_000 };
+    return null;
+  }
   if (method !== 'POST') return null;
   if (path === '/login' || path === '/register' || path === '/setup') return { key: 'auth', limit: 15, window: 600_000 };
   if (path === '/new' || path.endsWith('/reply')) return { key: 'post', limit: 20, window: 600_000 };
   if (path === '/messages' || path.startsWith('/messages/')) return { key: 'dm', limit: 60, window: 600_000 };
+  // 反应与草稿是高频轻操作，各自收紧，避免刷接口
+  if (path === '/api/reaction') return { key: 'reaction', limit: 120, window: 60_000 };
+  if (path === '/api/draft') return { key: 'draft', limit: 120, window: 60_000 };
   if (path.startsWith('/api/')) return { key: 'api', limit: 240, window: 60_000 };
   return null;
 }

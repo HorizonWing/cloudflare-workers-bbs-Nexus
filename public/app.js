@@ -326,7 +326,8 @@
           '<form class="reaction-form" method="post" action="/api/reaction" data-reaction="' + postId + '">' +
           '<input type="hidden" name="id" value="' + postId + '">' +
           '<input type="hidden" name="emoji" value="' + esc(r.emoji) + '">' +
-          '<button class="reaction-chip ' + (r.mine ? 'is-mine' : '') + '" type="submit">' +
+          '<button class="reaction-chip ' + (r.mine ? 'is-mine' : '') + '" type="submit"' +
+          ' aria-label="' + esc(r.emoji) + ' ' + r.count + '" aria-pressed="' + (r.mine ? 'true' : 'false') + '">' +
           '<span class="reaction-emoji">' + esc(r.emoji) + '</span>' +
           '<span class="reaction-count">' + r.count + '</span></button></form>'
         );
@@ -346,7 +347,7 @@
               '<form class="reaction-form" method="post" action="/api/reaction" data-reaction="' + postId + '">' +
               '<input type="hidden" name="id" value="' + postId + '">' +
               '<input type="hidden" name="emoji" value="' + esc(e) + '">' +
-              '<button class="reaction-chip is-add" type="submit">' +
+              '<button class="reaction-chip is-add" type="submit" aria-label="' + esc(e) + '">' +
               '<span class="reaction-emoji">' + esc(e) + '</span></button></form>'
             );
           })
@@ -370,7 +371,16 @@
           return;
         }
         var bar = form.closest('[data-reaction-bar]');
-        if (bar) renderReactions(bar, data.summary || []);
+        if (bar) {
+          var emoji = form.querySelector('input[name="emoji"]').value;
+          renderReactions(bar, data.summary || []);
+          // 重绘后原按钮已不存在，把焦点放到同一个表情（若仍在）或「＋」上
+          var next =
+            [...bar.querySelectorAll('form[data-reaction]')].find(function (f) {
+              return f.querySelector('input[name="emoji"]').value === emoji;
+            }) || bar.querySelector('[data-reaction-more]');
+          if (next) next.querySelector('button').focus();
+        }
       })
       .catch(function () {});
   });
@@ -495,6 +505,7 @@
       state.items = [];
       state.index = 0;
       state.start = -1;
+      if (state.el) state.el.removeAttribute('aria-activedescendant');
     };
 
     var place = function (el) {
@@ -509,14 +520,26 @@
       pop.style.minWidth = Math.min(Math.max(rect.width, 200), 320) + 'px';
     };
 
+    /** 只允许 http(s) 或站内路径，避免把 javascript:/data: 之类塞进 img src */
+    var safeImg = function (u) {
+      return typeof u === 'string' && /^(https?:\/\/|\/)/i.test(u) ? u.replace(/"/g, '&quot;') : '';
+    };
+
+    var escapeHtml = function (s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    };
+
     var render = function () {
       if (!state.items.length) return close();
       pop.innerHTML = state.items
         .map(function (u, i) {
           var name = u.display_name || u.username;
           var initial = Array.from(name.trim())[0] || '?';
-          var av = u.avatar_url
-            ? '<img src="' + u.avatar_url.replace(/"/g, '&quot;') + '" alt="" width="22" height="22" loading="lazy" />'
+          var avUrl = safeImg(u.avatar_url);
+          var av = avUrl
+            ? '<img src="' + avUrl + '" alt="" width="22" height="22" loading="lazy" />'
             : '<span class="mention-avatar-letter">' + initial.toUpperCase() + '</span>';
           return (
             '<button type="button" class="mention-option ' +
@@ -535,12 +558,13 @@
         .join('');
       if (state.el) place(state.el);
       pop.removeAttribute('hidden');
-    };
-
-    var escapeHtml = function (s) {
-      return String(s).replace(/[&<>"']/g, function (c) {
-        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-      });
+      // 让屏幕阅读器知道当前高亮的是哪一项
+      var active = pop.querySelector('.mention-option.is-active');
+      if (active) active.id = 'mention-opt-' + state.index;
+      if (state.el) {
+        if (active) state.el.setAttribute('aria-activedescendant', active.id);
+        else state.el.removeAttribute('aria-activedescendant');
+      }
     };
 
     /** 从光标往前找最近的 @，返回 {start, term}；不在提及上下文返回 null */
@@ -1029,10 +1053,14 @@
 
   function buildLightbox() {
     var dlg = document.createElement('dialog');
+    // 标签由服务端提供，英文界面不再混中文
+    var host = document.getElementById('lbLabels');
+    var closeLabel = (host && host.getAttribute('data-close')) || 'Close';
+    var titleLabel = (host && host.getAttribute('data-title')) || 'Image preview';
     dlg.className = 'lightbox';
-    dlg.setAttribute('aria-label', 'Image preview');
+    dlg.setAttribute('aria-label', titleLabel);
     dlg.innerHTML =
-      '<button class="lightbox-close" type="button" aria-label="Close">&times;</button>' +
+      '<button class="lightbox-close" type="button" aria-label="' + closeLabel + '">&times;</button>' +
       '<img class="lightbox-img" alt="" />';
     document.body.appendChild(dlg);
 

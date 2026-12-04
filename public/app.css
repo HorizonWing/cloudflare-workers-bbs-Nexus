@@ -48,7 +48,8 @@
 
   /* 珊瑚呼出卡三件套：底色 / 前景 / 卡内反相按钮。深浅色下都保持同一份珊瑚，
      避免在深色模式里变成一整块刺眼的高亮色 */
-  --cta-bg: #b45c3c;
+  /* 侧栏呼出卡的底色：比品牌珊瑚深一档，保证 12.5px 正文也能达到 4.5:1 */
+  --cta-bg: #a8512f;
   --cta-fg: #fffdf8;
   --cta-btn-bg: #fffdf8;
   --cta-btn-fg: #9c4d30;
@@ -1396,7 +1397,8 @@ h2.side-head {
 .side-cta p {
   font-size: 12.5px;
   color: var(--cta-fg);
-  opacity: 0.88;
+  /* 别用 opacity 压亮度：小字号 + 半透明会把对比度拉到 4.5 以下 */
+  opacity: 1;
   margin-bottom: 14px;
   line-height: 1.55;
 }
@@ -4342,4 +4344,10 @@ html.lightbox-open body {
 /* display:flex 会覆盖 hidden 属性，必须显式收起来 */
 .reaction-picker[hidden] {
   display: none;
+}
+
+/* hidden 属性优先于 display，避免被组件样式覆盖后悄悄显示出来 */
+.reaction-form[hidden],
+.reaction-picker[hidden] {
+  display: none !important;
 }

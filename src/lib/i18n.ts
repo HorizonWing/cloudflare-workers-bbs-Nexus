@@ -500,6 +500,9 @@ const zh: Record<string, string> = {
 
   'report.title': '举报内容',
   'reaction.more': '更多表情',
+  'reaction.countLabel': '{n} 人选择',
+  'lightbox.title': '图片预览',
+  'lightbox.close': '关闭',
   'report.reason.spam': '垃圾广告',
   'report.reason.abuse': '辱骂 / 骚扰',
   'report.reason.illegal': '违法违规',
@@ -1042,6 +1045,9 @@ const en: Record<string, string> = {
 
   'report.title': 'Report content',
   'reaction.more': 'More reactions',
+  'reaction.countLabel': '{n} selected',
+  'lightbox.title': 'Image preview',
+  'lightbox.close': 'Close',
   'report.reason.spam': 'Spam',
   'report.reason.abuse': 'Abuse / harassment',
   'report.reason.illegal': 'Illegal content',

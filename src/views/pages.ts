@@ -55,7 +55,7 @@ export function homePage(
       ${tabs
         .map(
           (t) =>
-            `<a class="tab ${data.sort === t.key ? 'is-active' : ''}" href="${t.href}">${
+            `<a class="tab ${data.sort === t.key ? 'is-active' : ''}" aria-current="${data.sort === t.key ? 'page' : 'false'}" href="${t.href}">${
               t.key === 'hot' ? icon('fire', 15) : t.key === 'unanswered' ? icon('clock', 15) : icon('clock', 15)
             }${e(t.label)}</a>`,
         )
@@ -128,8 +128,8 @@ export function categoryPage(
     <div class="feed-head">
       <div class="feed-head-left">
         <div class="tabs">
-          <a class="tab ${data.sort === 'latest' ? 'is-active' : ''}" href="/c/${e(c.slug)}">${icon('clock', 15)}${e(ctx.t('home.latest'))}</a>
-          <a class="tab ${data.sort === 'hot' ? 'is-active' : ''}" href="/c/${e(c.slug)}?sort=hot">${icon('fire', 15)}${e(ctx.t('home.hot'))}</a>
+          <a class="tab ${data.sort === 'latest' ? 'is-active' : ''}" aria-current="${data.sort === 'latest' ? 'page' : 'false'}" href="/c/${e(c.slug)}">${icon('clock', 15)}${e(ctx.t('home.latest'))}</a>
+          <a class="tab ${data.sort === 'hot' ? 'is-active' : ''}" aria-current="${data.sort === 'hot' ? 'page' : 'false'}" href="/c/${e(c.slug)}?sort=hot">${icon('fire', 15)}${e(ctx.t('home.hot'))}</a>
         </div>
         <div class="feed-subscribe">
           <a href="/c/${e(c.slug)}/feed.xml" title="${e(ctx.t('feed.subscribeRss'))}">${icon('link', 13)}RSS</a>
@@ -266,7 +266,8 @@ export function topicPage(
           <div class="mention-pop" id="mentionPop" hidden role="listbox" aria-label="${e(ctx.t('compose.mentionHint'))}"></div>
           <textarea class="textarea" name="content" id="replyContent" rows="5" placeholder="${e(
             ctx.t('topic.replyPlaceholder'),
-          )}" required minlength="2" maxlength="20000"></textarea>
+          )}" required minlength="2" maxlength="20000"
+            aria-controls="mentionPop" aria-autocomplete="list"></textarea>
           <div class="composer-foot">
             <span class="char-count" data-counter-for="replyContent">0 / 20000</span>
             <button class="btn btn-primary" type="submit">${icon('reply', 16)}${e(ctx.t('topic.postReply'))}</button>
@@ -314,7 +315,8 @@ function reactionBar(ctx: Ctx, postId: number, reactions: { emoji: string; count
     return `<div class="reaction-bar is-readonly">
       ${reactions
         .map(
-          (r) => `<span class="reaction-chip is-static ${r.mine ? 'is-mine' : ''}">
+          (r) => `<span class="reaction-chip is-static ${r.mine ? 'is-mine' : ''}"
+            aria-label="${e(r.emoji)} ${e(ctx.t('reaction.countLabel', { n: r.count }))}">
             <span class="reaction-emoji">${e(r.emoji)}</span><span class="reaction-count">${r.count}</span>
           </span>`,
         )
@@ -330,7 +332,9 @@ function reactionBar(ctx: Ctx, postId: number, reactions: { emoji: string; count
         ${csrfField(ctx)}
         <input type="hidden" name="id" value="${postId}" />
         <input type="hidden" name="emoji" value="${e(r.emoji)}" />
-        <button class="reaction-chip ${r.mine ? 'is-mine' : ''}" type="submit" title="${e(r.emoji)}">
+        <button class="reaction-chip ${r.mine ? 'is-mine' : ''}" type="submit"
+          aria-label="${e(r.emoji)} ${e(ctx.t('reaction.countLabel', { n: r.count }))}"
+          aria-pressed="${r.mine ? 'true' : 'false'}">
           <span class="reaction-emoji">${e(r.emoji)}</span><span class="reaction-count">${r.count}</span>
         </button>
       </form>`,
@@ -340,11 +344,11 @@ function reactionBar(ctx: Ctx, postId: number, reactions: { emoji: string; count
   const picker = all
     .filter((emoji) => !active.has(emoji))
     .map(
-      (emoji) => `<form class="reaction-form" method="post" action="/api/reaction" data-reaction="${postId}" hidden data-picker>
+      (emoji) => `<form class="reaction-form" method="post" action="/api/reaction" data-reaction="${postId}">
         ${csrfField(ctx)}
         <input type="hidden" name="id" value="${postId}" />
         <input type="hidden" name="emoji" value="${e(emoji)}" />
-        <button class="reaction-chip is-add" type="submit" title="${e(emoji)}">
+        <button class="reaction-chip is-add" type="submit" aria-label="${e(emoji)}">
           <span class="reaction-emoji">${e(emoji)}</span>
         </button>
       </form>`,
@@ -528,7 +532,8 @@ export function composePage(
             <button type="button" class="tool-btn" data-preview-toggle title="${e(ctx.t('compose.preview'))}">${icon('eye', 15)}</button>
           </div>
         </div>
-        <textarea class="textarea" id="content" name="content" data-preview-area rows="12" required minlength="10" maxlength="20000" placeholder="${e(
+        <textarea class="textarea" id="content" name="content" data-preview-area rows="12" required minlength="10" maxlength="20000"
+          aria-controls="mentionPop" aria-autocomplete="list" placeholder="${e(
           ctx.t('compose.contentPlaceholder'),
         )}">${e(draft?.content || '')}</textarea>
         <div class="md preview-box" id="previewBox" hidden></div>
@@ -610,6 +615,7 @@ export function editPage(
           ${tools}
         </div>
         <textarea class="textarea" id="editContent" name="content" data-preview-area rows="12" required
+          aria-controls="mentionPop" aria-autocomplete="list"
           ${isOp ? 'minlength="10"' : 'minlength="2"'} maxlength="20000">${e(content)}</textarea>
         <div class="md preview-box" id="previewBox" hidden></div>
         <div class="mention-pop" id="mentionPop" hidden role="listbox" aria-label="${e(ctx.t('compose.mentionHint'))}"></div>
@@ -783,15 +789,15 @@ export function profilePage(
     </section>
     <div class="feed-head">
       <div class="tabs">
-        <a class="tab ${data.tab === 'topics' ? 'is-active' : ''}" href="/u/${e(p.username)}">${e(ctx.t('user.topics'))}</a>
-        <a class="tab ${data.tab === 'replies' ? 'is-active' : ''}" href="/u/${e(p.username)}?tab=replies">${e(ctx.t('user.replies'))}</a>
-        <a class="tab ${data.tab === 'mentions' ? 'is-active' : ''}" href="/u/${e(p.username)}?tab=mentions">${e(ctx.t('user.mentions'))}</a>
+        <a class="tab ${data.tab === 'topics' ? 'is-active' : ''}" aria-current="${data.tab === 'topics' ? 'page' : 'false'}" href="/u/${e(p.username)}">${e(ctx.t('user.topics'))}</a>
+        <a class="tab ${data.tab === 'replies' ? 'is-active' : ''}" aria-current="${data.tab === 'replies' ? 'page' : 'false'}" href="/u/${e(p.username)}?tab=replies">${e(ctx.t('user.replies'))}</a>
+        <a class="tab ${data.tab === 'mentions' ? 'is-active' : ''}" aria-current="${data.tab === 'mentions' ? 'page' : 'false'}" href="/u/${e(p.username)}?tab=mentions">${e(ctx.t('user.mentions'))}</a>
         ${
           data.isSelf
-            ? `<a class="tab ${data.tab === 'bookmarks' ? 'is-active' : ''}" href="/u/${e(p.username)}?tab=bookmarks">${e(
+            ? `<a class="tab ${data.tab === 'bookmarks' ? 'is-active' : ''}" aria-current="${data.tab === 'bookmarks' ? 'page' : 'false'}" href="/u/${e(p.username)}?tab=bookmarks">${e(
                 ctx.t('user.bookmarks'),
               )}</a>
-               <a class="tab ${data.tab === 'following' ? 'is-active' : ''}" href="/u/${e(p.username)}?tab=following">${e(
+               <a class="tab ${data.tab === 'following' ? 'is-active' : ''}" aria-current="${data.tab === 'following' ? 'page' : 'false'}" href="/u/${e(p.username)}?tab=following">${e(
                  ctx.t('user.following'),
                )}</a>`
             : ''
@@ -853,7 +859,7 @@ function followedCategoriesCard(ctx: Ctx, categories: Category[]): string {
     <form method="post" action="/settings/categories" data-bulk-form data-bulk-empty="${e(ctx.t('bulk.noneSelected'))}">
       ${csrfField(ctx)}
       <div class="bulk-bar">
-        <label class="bulk-all"><input type="checkbox" data-bulk-all /><span>${e(ctx.t('bulk.selectAll'))}</span></label>
+        <label class="bulk-all"><input type="checkbox" data-bulk-all aria-label="${e(ctx.t('bulk.selectAll'))}" /><span>${e(ctx.t('bulk.selectAll'))}</span></label>
         <span class="bulk-count" data-bulk-count data-template="${e(ctx.t('bulk.selected'))}"></span>
         <button class="btn btn-outline btn-sm is-danger-text" type="submit" data-bulk-submit>
           ${icon('trash', 14)}<span>${e(ctx.t('category.unfollow'))}</span>
@@ -1077,8 +1083,8 @@ export function notificationsPage(
     </div>
     <div class="feed-head">
       <div class="tabs">
-        <a class="tab ${unreadOnly ? '' : 'is-active'}" href="${href({ unread: false })}">${e(ctx.t('notif.filterAll'))}</a>
-        <a class="tab ${unreadOnly ? 'is-active' : ''}" href="${href({ unread: true })}">${e(ctx.t('notif.filterUnread'))}</a>
+        <a class="tab ${unreadOnly ? '' : 'is-active'}" aria-current="${unreadOnly ? 'false' : 'page'}" href="${href({ unread: false })}">${e(ctx.t('notif.filterAll'))}</a>
+        <a class="tab ${unreadOnly ? 'is-active' : ''}" aria-current="${unreadOnly ? 'page' : 'false'}" href="${href({ unread: true })}">${e(ctx.t('notif.filterUnread'))}</a>
       </div>
       ${totalUnread > 0 ? `<span class="notif-count">${e(ctx.t('notif.new', { count: totalUnread }))}</span>` : ''}
     </div>
@@ -1087,7 +1093,7 @@ export function notificationsPage(
         ${typeTabs
           .map((tab) => {
             const unread = tab.key ? counts[tab.key]?.unread ?? 0 : totalUnread;
-            return `<a class="tab ${activeType === tab.key ? 'is-active' : ''}" href="${href({ type: tab.key })}">${e(
+            return `<a class="tab ${activeType === tab.key ? 'is-active' : ''}" aria-current="${activeType === tab.key ? 'page' : 'false'}" href="${href({ type: tab.key })}">${e(
               tab.label,
             )}${unread > 0 ? `<span class="tab-badge">${unread > 99 ? '99+' : unread}</span>` : ''}</a>`;
           })
@@ -1102,7 +1108,7 @@ export function notificationsPage(
             ${unreadOnly ? '<input type="hidden" name="filter" value="unread" />' : ''}
             ${activeType ? `<input type="hidden" name="type" value="${e(activeType)}" />` : ''}
             <div class="bulk-bar">
-              <label class="bulk-all"><input type="checkbox" data-bulk-all /><span>${e(ctx.t('bulk.selectAll'))}</span></label>
+              <label class="bulk-all"><input type="checkbox" data-bulk-all aria-label="${e(ctx.t('bulk.selectAll'))}" /><span>${e(ctx.t('bulk.selectAll'))}</span></label>
               <span class="bulk-count" data-bulk-count data-template="${e(ctx.t('bulk.selected'))}"></span>
               <div class="notif-bulk-actions">
                 <button class="btn btn-outline btn-sm" type="submit" formaction="/notifications/read" data-bulk-submit>
@@ -1188,7 +1194,7 @@ export function bulkTopicList(
     ${csrfField(ctx)}
     <div class="bulk-bar">
       <label class="bulk-all">
-        <input type="checkbox" data-bulk-all />
+        <input type="checkbox" data-bulk-all aria-label="${e(ctx.t('bulk.selectAll'))}" />
         <span>${e(ctx.t('bulk.selectAll'))}</span>
       </label>
       <span class="bulk-count" data-bulk-count data-template="${e(ctx.t('bulk.selected'))}"></span>
