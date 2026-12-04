@@ -1,8 +1,8 @@
 import type { Ctx } from '../types';
 import type { Category, User } from '../lib/types';
-import { formatDate, formatDateTime } from '../lib/i18n';
+import { formatDate, formatDateTime, formatRelative } from '../lib/i18n';
 import { isMuted } from '../lib/db';
-import { escapeHtml as e } from '../lib/utils';
+import { escapeHtml as e, excerptOf } from '../lib/utils';
 import { avatar, csrfField, emptyState, icon, pagination, roleBadge } from './ui';
 import { layout } from './layout';
 
@@ -210,34 +210,41 @@ export interface AdminTopicRow {
 
 const topicStatusBadges = (ctx: Ctx, t: AdminTopicRow): string =>
   [
-    t.is_pinned ? `<span class="badge badge-ok">${e(ctx.t('admin.statusPinned'))}</span>` : '',
-    t.is_locked ? `<span class="badge">${e(ctx.t('admin.statusLocked'))}</span>` : '',
-    t.is_featured ? `<span class="badge">${e(ctx.t('admin.statusFeatured'))}</span>` : '',
+    t.is_pinned ? `<span class="pill pill-pin">${icon('pin', 11)}${e(ctx.t('admin.statusPinned'))}</span>` : '',
+    t.is_featured ? `<span class="pill pill-feature">${icon('sparkles', 11)}${e(ctx.t('admin.statusFeatured'))}</span>` : '',
+    t.is_locked ? `<span class="pill pill-lock">${icon('lock', 11)}${e(ctx.t('admin.statusLocked'))}</span>` : '',
   ]
     .filter(Boolean)
-    .join(' ');
+    .join('');
 
-function topicActionForm(ctx: Ctx, t: AdminTopicRow, action: string, label: string, danger = false): string {
-  return `<form method="post" action="/admin/topics/${t.id}">
+function topicActionForm(
+  ctx: Ctx,
+  t: AdminTopicRow,
+  action: string,
+  label: string,
+  opts: { danger?: boolean; icon?: string; confirm?: boolean } = {},
+): string {
+  return `<form method="post" action="/admin/topics/${t.id}"${opts.confirm ? ` data-confirm="${e(ctx.t('admin.confirmDelete'))}"` : ''}>
     ${csrfField(ctx)}
     <input type="hidden" name="action" value="${action}" />
     <input type="hidden" name="q" value="${e(ctx.query.get('q') || '')}" />
     <input type="hidden" name="status" value="${e(ctx.query.get('status') || '')}" />
-    <button class="dropdown-item ${danger ? 'is-danger' : ''}" type="submit">${e(label)}</button>
+    <button class="dropdown-item ${opts.danger ? 'is-danger' : ''}" type="submit">${
+      opts.icon ? icon(opts.icon, 15) : ''
+    }${e(label)}</button>
   </form>`;
 }
 
 export function adminTopics(
   ctx: Ctx,
-  data: { tab: 'topics' | 'replies'; q: string; status: string; page: number; totalPages: number; topics: AdminTopicRow[]; replies: any[] },
+  data: { tab: 'topics' | 'replies'; q: string; status: string; page: number; totalPages: number; total: number; topics: AdminTopicRow[]; replies: any[] },
 ): string {
-  const qp = new URLSearchParams();
-  if (data.q) qp.set('q', data.q);
-  if (data.status) qp.set('status', data.status);
+  const tabHref = (tab: 'topics' | 'replies') =>
+    `/admin/topics?tab=${tab}${data.q ? `&q=${encodeURIComponent(data.q)}` : ''}`;
 
-  const tabs = `<div class="tabs">
-    <a class="tab ${data.tab === 'topics' ? 'is-active' : ''}" href="/admin/topics?tab=topics${data.q ? `&q=${encodeURIComponent(data.q)}` : ''}">${e(ctx.t('admin.tabTopics'))}</a>
-    <a class="tab ${data.tab === 'replies' ? 'is-active' : ''}" href="/admin/topics?tab=replies${data.q ? `&q=${encodeURIComponent(data.q)}` : ''}">${e(ctx.t('admin.tabReplies'))}</a>
+  const tabs = `<div class="tabs" role="tablist">
+    <a class="tab ${data.tab === 'topics' ? 'is-active' : ''}" role="tab" aria-selected="${data.tab === 'topics'}" href="${tabHref('topics')}">${icon('message', 15)}${e(ctx.t('admin.tabTopics'))}</a>
+    <a class="tab ${data.tab === 'replies' ? 'is-active' : ''}" role="tab" aria-selected="${data.tab === 'replies'}" href="${tabHref('replies')}">${icon('reply', 15)}${e(ctx.t('admin.tabReplies'))}</a>
   </div>`;
 
   const statusFilter = (key: string, label: string) =>
@@ -246,85 +253,89 @@ export function adminTopics(
   const topicRows = data.topics
     .map((t) => {
       const staffActions = [
-        topicActionForm(ctx, t, t.is_pinned ? 'unpin' : 'pin', ctx.t(t.is_pinned ? 'admin.unpin' : 'admin.pin')),
-        topicActionForm(ctx, t, t.is_locked ? 'unlock' : 'lock', ctx.t(t.is_locked ? 'admin.unlock' : 'admin.lock')),
-        topicActionForm(ctx, t, 'feature', ctx.t('admin.feature')),
-        topicActionForm(ctx, t, 'delete', ctx.t('admin.delete'), true),
+        topicActionForm(ctx, t, t.is_pinned ? 'unpin' : 'pin', ctx.t(t.is_pinned ? 'admin.unpin' : 'admin.pin'), {
+          icon: t.is_pinned ? 'pin' : 'pin',
+        }),
+        topicActionForm(ctx, t, t.is_locked ? 'unlock' : 'lock', ctx.t(t.is_locked ? 'admin.unlock' : 'admin.lock'), {
+          icon: t.is_locked ? 'unlock' : 'lock',
+        }),
+        topicActionForm(ctx, t, 'feature', ctx.t(t.is_featured ? 'admin.unfeature' : 'admin.feature'), { icon: 'sparkles' }),
+        topicActionForm(ctx, t, 'delete', ctx.t('admin.delete'), { icon: 'trash', danger: true, confirm: true }),
       ].join('');
-      return `<tr>
-        <td>
-          <div class="table-user">
-            <div>
-              <a href="/t/${t.id}"><strong>${e(t.title)}</strong></a>
-              <span>${e(t.author_name)} · ${e(t.category_name)} · ${e(formatDate(t.created_at, ctx.locale))}</span>
-            </div>
+      return `<article class="admin-row">
+        <div class="admin-row-main">
+          <a class="admin-row-title" href="/t/${t.id}">${e(t.title)}</a>
+          <div class="admin-row-meta">
+            <a href="/u/${e(t.author_username)}">${e(t.author_name)}</a>
+            <span class="meta-dot">·</span>
+            <span>${e(t.category_name)}</span>
+            <span class="meta-dot">·</span>
+            <time datetime="${new Date(t.created_at).toISOString()}">${e(formatRelative(t.created_at, ctx.locale, ctx.t))}</time>
           </div>
-        </td>
-        <td>${topicStatusBadges(ctx, t) || '<span class="muted">—</span>'}</td>
-        <td class="num">${t.reply_count}</td>
-        <td class="num">${t.views}</td>
-        <td>
-          <details class="dropdown row-actions">
-            <summary class="btn btn-ghost btn-xs">${icon('settings', 14)}${e(ctx.t('admin.actions'))}</summary>
-            <div class="dropdown-panel">${staffActions}</div>
-          </details>
-        </td>
-      </tr>`;
+        </div>
+        <div class="admin-row-status">${topicStatusBadges(ctx, t) || `<span class="muted admin-status-none">—</span>`}</div>
+        <div class="admin-row-stats">
+          <span class="admin-stat"><b>${t.reply_count}</b>${e(ctx.t('user.replies'))}</span>
+          <span class="admin-stat"><b>${t.views}</b>${e(ctx.t('home.stats.views'))}</span>
+        </div>
+        <details class="dropdown row-actions">
+          <summary class="btn btn-ghost btn-xs" aria-label="${e(ctx.t('admin.actions'))}">${icon('more', 15)}<span class="row-actions-label">${e(ctx.t('admin.actions'))}</span></summary>
+          <div class="dropdown-panel">${staffActions}</div>
+        </details>
+      </article>`;
     })
     .join('');
 
   const replyRows = data.replies
     .map((p) => {
-      const excerpt = p.content.length > 80 ? p.content.slice(0, 80) + '…' : p.content;
-      return `<tr class="${p.is_deleted ? 'is-muted-row' : ''}">
-        <td>
-          <div class="table-user">
-            ${avatar({ name: p.author_name, username: p.author_username, url: p.author_avatar, size: 28 })}
-            <div>
-              <a href="/t/${p.topic_id}#p${p.id}"><strong>${e(p.author_name)}</strong></a>
-              <span>${e(excerpt)}</span>
-            </div>
+      const excerpt = excerptOf(String(p.content || ''), 110);
+      return `<article class="admin-row${p.is_deleted ? ' is-muted-row' : ''}">
+        <div class="admin-row-main">
+          <div class="admin-row-meta admin-row-byline">
+            ${avatar({ name: p.author_name, username: p.author_username, url: p.author_avatar, size: 26 })}
+            <a href="/u/${e(p.author_username)}"><strong>${e(p.author_name)}</strong></a>
+            <span class="meta-dot">·</span>
+            <a href="/t/${p.topic_id}#p${p.id}">${e(ctx.t('admin.inTopic', { id: p.topic_id }))}</a>
+            <span class="meta-dot">·</span>
+            <time datetime="${new Date(p.created_at).toISOString()}">${e(formatRelative(p.created_at, ctx.locale, ctx.t))}</time>
+            ${p.is_deleted ? `<span class="badge badge-danger">${e(ctx.t('admin.statusDeleted'))}</span>` : ''}
           </div>
-        </td>
-        <td>${p.is_deleted ? `<span class="badge badge-danger">${e(ctx.t('admin.statusDeleted'))}</span>` : '<span class="muted">—</span>'}</td>
-        <td class="num muted">${e(formatDate(p.created_at, ctx.locale))}</td>
-        <td>
-          ${
-            p.is_deleted
-              ? '<span class="muted">—</span>'
-              : `<form method="post" action="/admin/posts/${p.id}/delete">${csrfField(ctx)}<button class="btn btn-ghost btn-xs is-danger-text" type="submit">${icon('trash', 14)}${e(ctx.t('admin.delete'))}</button></form>`
-          }
-        </td>
-      </tr>`;
+          <p class="admin-row-excerpt">${e(excerpt || '—')}</p>
+        </div>
+        <div class="admin-row-status"></div>
+        <div class="admin-row-stats"></div>
+        ${
+          p.is_deleted
+            ? '<span class="muted">—</span>'
+            : `<form method="post" action="/admin/posts/${p.id}/delete" data-confirm="${e(ctx.t('admin.confirmDelete'))}" class="row-actions">${csrfField(ctx)}<button class="btn btn-ghost btn-xs is-danger-text" type="submit">${icon('trash', 14)}<span class="row-actions-label">${e(ctx.t('admin.delete'))}</span></button></form>`
+        }
+      </article>`;
     })
     .join('');
 
+  const isEmpty = data.tab === 'topics' ? data.topics.length === 0 : data.replies.length === 0;
+
   const body = `<section class="card">
-      <div class="card-head">
-        <h2>${e(ctx.t('admin.topics'))}</h2>
-        <form class="inline-search" method="get" action="/admin/topics">
+      <div class="admin-toolbar">
+        ${tabs}
+        <form class="inline-search" method="get" action="/admin/topics" role="search">
           <input type="hidden" name="tab" value="${data.tab}" />
-          ${icon('search', 15)}<input type="search" name="q" value="${e(data.q)}" placeholder="${e(ctx.t('admin.userSearch'))}" />
+          ${data.tab === 'topics' && data.status ? `<input type="hidden" name="status" value="${e(data.status)}" />` : ''}
+          ${icon('search', 15)}<input type="search" name="q" value="${e(data.q)}" placeholder="${e(
+            ctx.t(data.tab === 'topics' ? 'admin.topicSearch' : 'admin.replySearch'),
+          )}" aria-label="${e(ctx.t(data.tab === 'topics' ? 'admin.topicSearch' : 'admin.replySearch'))}" />
         </form>
       </div>
-      ${tabs}
       ${
         data.tab === 'topics'
-          ? `<div class="chip-row">${statusFilter('', ctx.t('admin.filterAll'))}${statusFilter('locked', ctx.t('admin.statusLocked'))}${statusFilter('pinned', ctx.t('admin.statusPinned'))}${statusFilter('featured', ctx.t('admin.statusFeatured'))}</div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>${e(ctx.t('admin.tabTopics'))}</th><th>${e(ctx.t('admin.status'))}</th><th>${e(ctx.t('user.replies'))}</th><th>${e(ctx.t('home.stats.views'))}</th><th></th></tr></thead>
-          <tbody>${topicRows || `<tr><td colspan="5" class="empty-cell">${e(ctx.t('state.empty'))}</td></tr>`}</tbody>
-        </table>
-      </div>
-      ${pagination(ctx, data.page, data.totalPages, '/admin/topics', qp)}`
-          : `<div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>${e(ctx.t('admin.tabReplies'))}</th><th>${e(ctx.t('admin.status'))}</th><th>${e(ctx.t('admin.date'))}</th><th></th></tr></thead>
-          <tbody>${replyRows || `<tr><td colspan="4" class="empty-cell">${e(ctx.t('state.empty'))}</td></tr>`}</tbody>
-        </table>
-      </div>`
+          ? `<div class="admin-filters">
+              <div class="chip-row">${statusFilter('', ctx.t('admin.filterAll'))}${statusFilter('locked', ctx.t('admin.statusLocked'))}${statusFilter('pinned', ctx.t('admin.statusPinned'))}${statusFilter('featured', ctx.t('admin.statusFeatured'))}</div>
+              <span class="admin-count">${e(ctx.t('admin.resultCount', { count: data.total }))}</span>
+            </div>`
+          : `<div class="admin-filters"><span class="admin-count">${e(ctx.t('admin.resultCount', { count: data.total }))}</span></div>`
       }
+      ${isEmpty ? emptyState(ctx.t('state.empty'), ctx.t(data.q ? 'admin.searchEmpty' : 'admin.listEmpty')) : `<div class="admin-list ${data.tab === 'replies' ? 'admin-list-replies' : ''}">${data.tab === 'topics' ? topicRows : replyRows}</div>`}
+      ${pagination(ctx, data.page, data.totalPages, '/admin/topics', new URLSearchParams({ tab: data.tab, ...(data.q ? { q: data.q } : {}), ...(data.status && data.tab === 'topics' ? { status: data.status } : {}) }))}
     </section>`;
 
   return shell(ctx, 'topics', ctx.t('admin.topics'), body);

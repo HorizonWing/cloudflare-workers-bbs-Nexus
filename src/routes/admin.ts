@@ -233,7 +233,7 @@ get('/admin/topics', async (ctx) => {
   if (denied) return denied;
 
   const q = (ctx.query.get('q') || '').trim().slice(0, 60);
-  const status = ctx.query.get('status') || '';
+  const status = TOPIC_STATUS_SQL[ctx.query.get('status') || ''] ? String(ctx.query.get('status')) : '';
   const tab = ctx.query.get('tab') === 'replies' ? 'replies' : 'topics';
   const page = Math.max(1, parseIntParam(ctx.query.get('page'), 1));
   const perPage = 25;
@@ -252,13 +252,15 @@ get('/admin/topics', async (ctx) => {
         .all<any>(),
       ctx.env.DB.prepare(`SELECT COUNT(*) AS n FROM posts p ${where}`).bind(...params).first<{ n: number }>(),
     ]);
+    const totalCount = total?.n ?? 0;
     return ctx.html(
       adminTopics(ctx, {
         tab,
         q,
         status,
         page,
-        totalPages: Math.max(1, Math.ceil((total?.n ?? 0) / perPage)),
+        total: totalCount,
+        totalPages: Math.max(1, Math.ceil(totalCount / perPage)),
         topics: [],
         replies: rows.results ?? [],
       }),
@@ -291,13 +293,15 @@ get('/admin/topics', async (ctx) => {
     ctx.env.DB.prepare(`SELECT COUNT(*) AS n FROM topics t ${where}`).bind(...params).first<{ n: number }>(),
   ]);
 
+  const totalCount = total?.n ?? 0;
   return ctx.html(
     adminTopics(ctx, {
       tab,
       q,
       status,
       page,
-      totalPages: Math.max(1, Math.ceil((total?.n ?? 0) / perPage)),
+      total: totalCount,
+      totalPages: Math.max(1, Math.ceil(totalCount / perPage)),
       topics: rows.results ?? [],
       replies: [],
     }),
