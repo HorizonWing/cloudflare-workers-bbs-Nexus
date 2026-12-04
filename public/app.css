@@ -657,7 +657,11 @@ h2.side-head {
   transform: translateY(1px);
 }
 
-.btn-primary {
+/* 双类名选择器是有意的：容器里的链接色规则（如 .topic-head-meta a，特异性 0,1,1）
+   会压过单类的 .btn-primary，把珊瑚底上的白字变成深灰（对比度只剩 2.35:1）。
+   .btn.btn-primary 提到 0,2,0，保证实心主按钮的前景色不被外层容器改写。 */
+.btn-primary,
+.btn.btn-primary {
   background: var(--primary-deep);
   color: var(--on-primary);
 }
