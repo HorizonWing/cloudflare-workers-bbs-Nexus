@@ -48,7 +48,7 @@
     var meta = document.querySelector('meta[name="theme-color"]:not([media])');
     if (meta) {
       var dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-      meta.setAttribute('content', dark ? '#090c12' : '#ffffff');
+      meta.setAttribute('content', dark ? '#121110' : '#faf9f5');
     }
   }
 

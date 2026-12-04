@@ -358,7 +358,7 @@ export function adminCategories(ctx: Ctx, data: { categories: Category[]; edit?:
         </div>
         <div class="field">
           <label class="label" for="color">${e(ctx.t('admin.color'))}</label>
-          <input class="input input-color" id="color" name="color" type="color" value="${e(edit?.color || '#6366f1')}" />
+          <input class="input input-color" id="color" name="color" type="color" value="${e(edit?.color || '#cc785c')}" />
         </div>
         <div class="field">
           <label class="label" for="position">${e(ctx.t('admin.position'))}</label>
@@ -387,7 +387,7 @@ export function adminCategories(ctx: Ctx, data: { categories: Category[]; edit?:
       (c) => `<tr>
         <td>
           <div class="table-user">
-            <span class="cat-dot cat-dot-lg" style="--c:${e(c.color || '#6366f1')}"></span>
+            <span class="cat-dot cat-dot-lg" style="--c:${e(c.color || '#cc785c')}"></span>
             <div><strong>${e(c.name)}</strong><span>${e(c.slug)} · ${e(c.name_en || '')}</span></div>
           </div>
         </td>

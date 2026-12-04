@@ -153,8 +153,8 @@ function categoryPayload(ctx: any): { ok: boolean; data?: Record<string, any>; e
   const description = String(ctx.form?.get('description') || '').trim().slice(0, 160);
   const description_en = String(ctx.form?.get('description_en') || '').trim().slice(0, 160);
   const icon = String(ctx.form?.get('icon') || 'chat').slice(0, 20);
-  const colorRaw = String(ctx.form?.get('color') || '#6366f1');
-  const color = /^#[0-9a-fA-F]{6}$/.test(colorRaw) ? colorRaw : '#6366f1';
+  const colorRaw = String(ctx.form?.get('color') || '#cc785c');
+  const color = /^#[0-9a-fA-F]{6}$/.test(colorRaw) ? colorRaw : '#cc785c';
   const position = Number.parseInt(String(ctx.form?.get('position') || '0'), 10);
   const admin_only = ctx.form?.get('admin_only') ? 1 : 0;
 

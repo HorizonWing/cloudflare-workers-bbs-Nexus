@@ -186,8 +186,8 @@ export function layout(ctx: Ctx, opts: LayoutOptions): string {
 <title>${e(title)}</title>
 <meta name="description" content="${e(desc)}" />
 ${opts.noindex ? '<meta name="robots" content="noindex,nofollow" />' : ''}
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="${e(ctx.siteName)}" />
 <meta property="og:title" content="${e(title)}" />
@@ -228,7 +228,7 @@ export async function buildSidebar(
 
   const catList = categories
     .map(
-      (c) => `<a class="cat-link ${activeSlug === c.slug ? 'is-active' : ''}" href="/c/${e(c.slug)}" style="--c:${e(c.color || '#6366f1')}">
+      (c) => `<a class="cat-link ${activeSlug === c.slug ? 'is-active' : ''}" href="/c/${e(c.slug)}" style="--c:${e(c.color || '#cc785c')}">
         <span class="cat-dot"></span>
         <span class="cat-name" title="${e(categoryDesc(c, ctx.locale))}">${e(categoryName(c, ctx.locale))}</span>
         <span class="cat-count">${c.topic_count}</span>

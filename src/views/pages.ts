@@ -95,7 +95,7 @@ export function homePage(
 export async function categoriesPage(ctx: Ctx, categories: Category[]): Promise<string> {
   const cards = categories
     .map(
-      (c) => `<a class="category-card" href="/c/${e(c.slug)}" style="--c:${e(c.color || '#6366f1')}">
+      (c) => `<a class="category-card" href="/c/${e(c.slug)}" style="--c:${e(c.color || '#cc785c')}">
         <div class="category-icon">${icon(c.icon || 'chat', 22)}</div>
         <div class="category-body">
           <h2>${e(categoryName(c, ctx.locale))}</h2>
@@ -134,7 +134,7 @@ export function categoryPage(
     ? data.topics.map((t) => topicRow(ctx, t)).join('')
     : emptyState(ctx.t('home.noTopics'), ctx.t('home.noTopicsDesc'), `<a class="btn btn-primary" href="/new?category=${e(c.slug)}">${icon('plus', 16)}${e(ctx.t('home.newTopic'))}</a>`);
 
-  const body = `<div class="category-hero" style="--c:${e(c.color || '#6366f1')}">
+  const body = `<div class="category-hero" style="--c:${e(c.color || '#cc785c')}">
       <div class="category-hero-icon">${icon(c.icon || 'chat', 26)}</div>
       <div>
         <h1>${e(categoryName(c, ctx.locale))}</h1>

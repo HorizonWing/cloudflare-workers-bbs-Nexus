@@ -89,7 +89,7 @@ export function roleBadge(ctx: Ctx, role: string | null | undefined): string {
 }
 
 export function catChip(ctx: Ctx, topic: Pick<TopicRow, 'category_slug' | 'category_name' | 'category_name_en' | 'category_color'>): string {
-  const color = topic.category_color || '#6366f1';
+  const color = topic.category_color || '#cc785c';
   const name = categoryName({ name: topic.category_name, name_en: topic.category_name_en }, ctx.locale);
   return `<a class="cat-chip" href="/c/${e(topic.category_slug)}" style="--c:${e(color)}">
     <span class="dot"></span>${e(name)}</a>`;

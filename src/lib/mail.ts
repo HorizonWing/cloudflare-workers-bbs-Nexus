@@ -101,22 +101,22 @@ export function verificationMail(input: {
 
   const html = `<!doctype html>
 <html lang="${zh ? 'zh-CN' : 'en'}">
-<body style="margin:0;padding:0;background:#f4f6f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;">
+<body style="margin:0;padding:0;background:#faf9f5;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px;">
     <tr><td align="center">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;border:1px solid #e4e8ef;overflow:hidden;">
-        <tr><td style="padding:28px 28px 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#8a94a3;">${escape(siteName)}</td></tr>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fffdf8;border-radius:16px;border:1px solid #e6dfd8;overflow:hidden;">
+        <tr><td style="padding:28px 28px 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#8a877f;">${escape(siteName)}</td></tr>
         <tr><td style="padding:0 28px;">
-          <h1 style="margin:8px 0 12px;font-size:22px;line-height:1.3;color:#0f1319;">${title}</h1>
-          <p style="margin:0 0 20px;font-size:15px;line-height:1.7;color:#57606e;">${intro}</p>
+          <h1 style="margin:8px 0 12px;font-family:Georgia,'Times New Roman','Songti SC',serif;font-weight:400;font-size:26px;line-height:1.25;color:#141413;">${title}</h1>
+          <p style="margin:0 0 20px;font-size:15px;line-height:1.7;color:#3d3d3a;">${intro}</p>
           <p style="margin:0 0 24px;">
-            <a href="${escapeAttr(url)}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#4f46e5;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;">${button}</a>
+            <a href="${escapeAttr(url)}" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#b45c3c;color:#fffdf8;font-size:15px;font-weight:600;text-decoration:none;">${button}</a>
           </p>
-          <p style="margin:0 0 8px;font-size:12.5px;color:#8a94a3;">${fallback}</p>
-          <p style="margin:0 0 24px;font-size:12.5px;line-height:1.6;word-break:break-all;color:#57606e;">${escape(url)}</p>
-          <p style="margin:0 0 8px;font-size:13px;line-height:1.7;color:#8a94a3;">${ignore}</p>
+          <p style="margin:0 0 8px;font-size:12.5px;color:#8a877f;">${fallback}</p>
+          <p style="margin:0 0 24px;font-size:12.5px;line-height:1.6;word-break:break-all;color:#3d3d3a;">${escape(url)}</p>
+          <p style="margin:0 0 8px;font-size:13px;line-height:1.7;color:#8a877f;">${ignore}</p>
         </td></tr>
-        <tr><td style="padding:16px 28px 24px;border-top:1px solid #eef1f6;font-size:12px;color:#8a94a3;">${expiry}<br />${escape(email)}</td></tr>
+        <tr><td style="padding:16px 28px 24px;border-top:1px solid #f0e9de;font-size:12px;color:#8a877f;">${expiry}<br />${escape(email)}</td></tr>
       </table>
     </td></tr>
   </table>
