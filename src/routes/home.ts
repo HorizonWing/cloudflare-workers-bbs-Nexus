@@ -5,6 +5,7 @@ import {
   getTrendingTopics,
   getUserByUsername,
   hasUsers,
+  isFollowingCategory,
   listTopics,
   stats as fetchStats,
 } from '../lib/db';
@@ -54,8 +55,11 @@ get('/c/:slug', async (ctx) => {
   const sort = ctx.query.get('sort') === 'hot' ? 'hot' : 'latest';
   const page = parseIntParam(ctx.query.get('page'), 1);
   const categories = await getCategories(ctx.env);
-  const feed = await listTopics(ctx.env, { categoryId: category.id, sort, page, perPage: 20 });
-  const sidebar = await buildSidebar(ctx, categories);
+  const [feed, sidebar, followingCategory] = await Promise.all([
+    listTopics(ctx.env, { categoryId: category.id, sort, page, perPage: 20 }),
+    buildSidebar(ctx, categories),
+    isFollowingCategory(ctx.env, ctx.user?.id ?? null, category.id),
+  ]);
 
   return ctx.html(
     categoryPage(ctx, {
@@ -65,6 +69,7 @@ get('/c/:slug', async (ctx) => {
       totalPages: feed.totalPages,
       sort,
       sidebar,
+      followingCategory,
     }),
   );
 });

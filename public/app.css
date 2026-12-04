@@ -3718,6 +3718,20 @@ html.lightbox-open body {
 .follow-form.is-active .follow-btn .icon {
   fill: currentColor;
 }
+
+/* 板块页：关注按钮与「发起新话题」并排 */
+.feed-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.category-follow .follow-btn {
+  border: 1px solid var(--border-strong);
+}
+.category-follow.is-active .follow-btn {
+  border-color: transparent;
+}
 .topic-reply-btn {
   margin-left: 2px;
 }
@@ -3883,5 +3897,161 @@ html.lightbox-open body {
   .draft-actions .btn {
     flex: 1;
     justify-content: center;
+  }
+}
+
+/* ------------------------------------------------------------------ 批量管理 */
+.bulk-form {
+  margin: 0;
+}
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  flex-wrap: wrap;
+}
+.bulk-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+}
+.bulk-count {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.bulk-bar [data-bulk-submit] {
+  margin-left: auto;
+}
+.bulk-bar [data-bulk-submit]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.bulk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bulk-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.14s;
+}
+/* 选中时整张卡片描边，勾选框之外也能看出选了什么 */
+.bulk-item:has(input[name='ids']:checked) {
+  border-color: var(--primary);
+}
+.bulk-check {
+  display: flex;
+  align-items: center;
+  padding: 18px 0 18px 18px;
+  flex-shrink: 0;
+}
+.bulk-check input {
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+  accent-color: var(--primary);
+}
+.bulk-body {
+  flex: 1;
+  min-width: 0;
+}
+/* 列表项里的 topic-row 自带边框与分隔线，包在卡片里时要去掉，避免双层描边 */
+.bulk-body .topic-row {
+  margin: 0;
+  border-bottom: 0;
+}
+.bulk-all input,
+.bulk-bar [data-bulk-all] {
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+  accent-color: var(--primary);
+}
+@media (max-width: 640px) {
+  .bulk-bar [data-bulk-submit] {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+  .bulk-check {
+    padding-top: 14px;
+  }
+}
+
+/* ------------------------------------------------------------------ 资料预览 */
+.profile-preview-card .hint {
+  margin-bottom: 12px;
+  display: block;
+}
+.profile-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+}
+.pp-avatar-img {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.pp-info {
+  min-width: 0;
+}
+.pp-name {
+  font-family: var(--font-display);
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.pp-handle {
+  font-size: 12.5px;
+  color: var(--text-3);
+  margin-bottom: 6px;
+}
+.pp-bio {
+  font-size: 13.5px;
+  color: var(--text-2);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.pp-meta {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--text-3);
+  flex-wrap: wrap;
+}
+.pp-meta a {
+  color: var(--primary-text);
+}
+@media (max-width: 520px) {
+  .profile-preview {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
   }
 }

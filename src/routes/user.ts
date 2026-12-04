@@ -1,4 +1,5 @@
 import { get, post } from '../router';
+import type { Ctx } from '../types';
 import {
   bookmarkedTopics,
   deleteDraft,
@@ -253,6 +254,46 @@ get('/bookmarks', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login?next=/bookmarks');
   const topics = await bookmarkedTopics(ctx.env, ctx.user.id, 40);
   return ctx.html(bookmarksPage(ctx, topics));
+});
+
+/* ------------------------------------------------------------------ 批量移除 */
+
+/** 从表单里取出选中的主题 id（去重、限量，避免构造超大语句） */
+function selectedIds(ctx: Ctx): number[] {
+  const raw = ctx.form?.getAll('ids') ?? [];
+  const ids = new Set<number>();
+  for (const v of raw) {
+    const n = Number.parseInt(String(v), 10);
+    if (Number.isFinite(n) && n > 0) ids.add(n);
+    if (ids.size >= 200) break;
+  }
+  return [...ids];
+}
+
+post('/bookmarks/bulk', async (ctx) => {
+  if (!ctx.user) return ctx.redirect('/login?next=/bookmarks');
+  const ids = selectedIds(ctx);
+  if (ids.length) {
+    await ctx.env.DB.prepare(
+      `DELETE FROM bookmarks WHERE user_id = ? AND topic_id IN (${ids.map(() => '?').join(',')})`,
+    )
+      .bind(ctx.user.id, ...ids)
+      .run();
+  }
+  return ctx.redirect('/bookmarks', 'bulk.removedBookmarks');
+});
+
+post('/following/bulk', async (ctx) => {
+  if (!ctx.user) return ctx.redirect('/login');
+  const ids = selectedIds(ctx);
+  if (ids.length) {
+    await ctx.env.DB.prepare(
+      `DELETE FROM topic_follows WHERE user_id = ? AND topic_id IN (${ids.map(() => '?').join(',')})`,
+    )
+      .bind(ctx.user.id, ...ids)
+      .run();
+  }
+  return ctx.redirect(`/u/${ctx.user.username}?tab=following`, 'bulk.removedFollows');
 });
 
 /* ------------------------------------------------------------------ 草稿 */

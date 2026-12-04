@@ -106,6 +106,7 @@ export function categoryPage(
     totalPages: number;
     sort: string;
     sidebar: string;
+    followingCategory?: boolean;
   },
 ): string {
   const c = data.category;
@@ -135,7 +136,24 @@ export function categoryPage(
           <a href="/c/${e(c.slug)}/feed.atom" title="${e(ctx.t('feed.subscribeAtom'))}">${icon('link', 13)}Atom</a>
         </div>
       </div>
-      <a class="btn btn-primary btn-sm" href="/new?category=${e(c.slug)}">${icon('plus', 14)}${e(ctx.t('home.newTopic'))}</a>
+      <div class="feed-head-actions">
+        ${
+          ctx.user
+            ? `<form class="follow-form category-follow ${data.followingCategory ? 'is-active' : ''}" method="post"
+                action="/api/follow-category" data-follow-category="${c.id}"
+                data-toast-on="${e(ctx.t('category.followOn'))}" data-toast-off="${e(ctx.t('category.followOff'))}">
+                ${csrfField(ctx)}
+                <input type="hidden" name="id" value="${c.id}" />
+                <button class="btn btn-ghost btn-sm follow-btn" type="submit" title="${e(ctx.t('category.followHint'))}">
+                  ${icon('bell', 14)}<span class="follow-label" data-on="${e(ctx.t('topic.following'))}" data-off="${e(
+                    ctx.t('category.follow'),
+                  )}">${e(data.followingCategory ? ctx.t('topic.following') : ctx.t('category.follow'))}</span>
+                </button>
+              </form>`
+            : ''
+        }
+        <a class="btn btn-primary btn-sm" href="/new?category=${e(c.slug)}">${icon('plus', 14)}${e(ctx.t('home.newTopic'))}</a>
+      </div>
     </div>
     <div class="topic-list">${list}</div>
     ${pagination(ctx, data.page, data.totalPages, `/c/${c.slug}`, new URLSearchParams(data.sort !== 'latest' ? { sort: data.sort } : {}))}`;
@@ -701,20 +719,23 @@ export function profilePage(
         }
       </div>
     </div>
-    <div class="topic-list">${
-      data.topics.length
-        ? data.topics.map((t) => topicRow(ctx, t)).join('')
-        : emptyState(
-            data.tab === 'bookmarks'
-              ? ctx.t('user.bookmarks')
-              : data.tab === 'following'
-                ? ctx.t('user.following')
-                : data.tab === 'replies'
-                  ? ctx.t('user.replies')
-                  : ctx.t('user.topics'),
-            ctx.t(data.tab === 'bookmarks' || data.tab === 'following' ? 'user.emptyPrivate' : 'state.empty'),
-          )
-    }</div>`;
+    ${
+      data.tab === 'bookmarks' || data.tab === 'following'
+        ? bulkTopicList(ctx, data.topics, {
+            action: data.tab === 'bookmarks' ? '/bookmarks/bulk' : '/following/bulk',
+            label: data.tab === 'bookmarks' ? ctx.t('user.bookmarks') : ctx.t('user.following'),
+            removeLabel:
+              data.tab === 'bookmarks' ? ctx.t('bulk.removeBookmarks') : ctx.t('bulk.removeFollows'),
+          })
+        : `<div class="topic-list">${
+            data.topics.length
+              ? data.topics.map((t) => topicRow(ctx, t)).join('')
+              : emptyState(
+                  data.tab === 'replies' ? ctx.t('user.replies') : ctx.t('user.topics'),
+                  ctx.t('state.empty'),
+                )
+          }</div>`
+    }`;
 
   return layout(ctx, { body, title: p.display_name, description: p.bio || undefined });
 }
@@ -770,11 +791,35 @@ export function settingsPage(
         </div>
       </div>
       <div class="field">
-        <label class="label" for="bio">${e(ctx.t('user.bio'))}</label>
+        <div class="label-row">
+          <label class="label" for="bio">${e(ctx.t('user.bio'))}</label>
+          <span class="char-count" data-counter-for="bio">0 / 300</span>
+        </div>
         <textarea class="textarea" id="bio" name="bio" rows="3" maxlength="300">${e(u.bio || '')}</textarea>
       </div>
       <div class="form-actions"><button class="btn btn-primary" type="submit">${e(ctx.t('user.saveProfile'))}</button></div>
     </form>
+
+    <div class="card form-card profile-preview-card">
+      <h2>${e(ctx.t('user.previewTitle'))}</h2>
+      <p class="hint">${e(ctx.t('user.previewHint'))}</p>
+      <div class="profile-preview" data-profile-preview>
+        <div class="pp-avatar" data-pp-avatar>
+          ${avatar({ name: u.display_name, username: u.username, url: u.avatar_url, size: 64, className: 'pp-avatar-img' })}
+        </div>
+        <div class="pp-info">
+          <div class="pp-name" data-pp-name>${e(u.display_name)}</div>
+          <div class="pp-handle">@${e(u.username)}</div>
+          <p class="pp-bio" data-pp-bio data-fallback="${e(ctx.t('user.noBio'))}">${e(u.bio || ctx.t('user.noBio'))}</p>
+          <div class="pp-meta">
+            <span data-pp-location ${u.location ? '' : 'hidden'}>${e(u.location || '')}</span>
+            <a data-pp-website href="${e(u.website || '#')}" target="_blank" rel="nofollow noopener" ${u.website ? '' : 'hidden'}>${e(
+              (u.website || '').replace(/^https?:\/\//, ''),
+            )}</a>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div class="card form-card">
       <h2>${e(ctx.t('email.section'))}</h2>
@@ -916,10 +961,51 @@ export function notificationsPage(
 
 export function bookmarksPage(ctx: Ctx, topics: TopicRow[]): string {
   const body = `<div class="page-head"><h1>${e(ctx.t('nav.bookmarks'))}</h1></div>
-    <div class="topic-list">${
-      topics.length ? topics.map((t) => topicRow(ctx, t)).join('') : emptyState(ctx.t('nav.bookmarks'), ctx.t('state.empty'))
-    }</div>`;
+    ${bulkTopicList(ctx, topics, {
+      action: '/bookmarks/bulk',
+      label: ctx.t('nav.bookmarks'),
+      removeLabel: ctx.t('bulk.removeBookmarks'),
+    })}`;
   return layout(ctx, { body, title: ctx.t('nav.bookmarks') });
+}
+
+/**
+ * 带多选的主题列表：收藏页、用户页的收藏 / 关注 tab 共用。
+ * 选择框用原生 checkbox + 一个「全选」勾选框；没有 JS 时逐条勾选也能提交。
+ */
+export function bulkTopicList(
+  ctx: Ctx,
+  topics: TopicRow[],
+  opts: { action: string; label: string; removeLabel: string },
+): string {
+  if (!topics.length) return emptyState(opts.label, ctx.t('state.empty'));
+
+  const rows = topics
+    .map(
+      (t) => `<li class="bulk-item">
+        <label class="bulk-check">
+          <input type="checkbox" name="ids" value="${t.id}" aria-label="${e(t.title)}" />
+        </label>
+        <div class="bulk-body">${topicRow(ctx, t)}</div>
+      </li>`,
+    )
+    .join('');
+
+  return `<form class="bulk-form" method="post" action="${e(opts.action)}" data-bulk-form
+    data-bulk-empty="${e(ctx.t('bulk.noneSelected'))}">
+    ${csrfField(ctx)}
+    <div class="bulk-bar">
+      <label class="bulk-all">
+        <input type="checkbox" data-bulk-all />
+        <span>${e(ctx.t('bulk.selectAll'))}</span>
+      </label>
+      <span class="bulk-count" data-bulk-count data-template="${e(ctx.t('bulk.selected'))}"></span>
+      <button class="btn btn-outline btn-sm is-danger-text" type="submit" name="action" value="remove" data-bulk-submit>
+        ${icon('trash', 14)}<span>${e(opts.removeLabel)}</span>
+      </button>
+    </div>
+    <ul class="bulk-list">${rows}</ul>
+  </form>`;
 }
 
 /* ------------------------------------------------------------------ 草稿 */

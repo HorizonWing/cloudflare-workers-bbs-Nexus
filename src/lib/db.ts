@@ -578,6 +578,106 @@ export async function getDraft(
   );
 }
 
+/* ------------------------------------------------------------------ 板块关注 */
+
+/** 板块关注通知窗口：同一板块内 3 小时内只提醒一次，避免大板块刷屏 */
+export const CATEGORY_NOTIFY_WINDOW_MS = 3 * 60 * 60 * 1000;
+
+export async function toggleCategoryFollow(
+  env: Env,
+  userId: string,
+  categoryId: number,
+): Promise<{ following: boolean }> {
+  const existing = await first<{ n: number }>(
+    env,
+    'SELECT COUNT(*) AS n FROM category_follows WHERE user_id = ? AND category_id = ?',
+    userId,
+    categoryId,
+  );
+  if ((existing?.n ?? 0) > 0) {
+    await env.DB.prepare('DELETE FROM category_follows WHERE user_id = ? AND category_id = ?')
+      .bind(userId, categoryId)
+      .run();
+    // 一并清掉限频记录：下次重新关注应当立刻能收到通知
+    await env.DB.prepare('DELETE FROM category_follow_digest WHERE user_id = ? AND category_id = ?')
+      .bind(userId, categoryId)
+      .run();
+    return { following: false };
+  }
+  await env.DB.prepare('INSERT OR IGNORE INTO category_follows (user_id, category_id, created_at) VALUES (?, ?, ?)')
+    .bind(userId, categoryId, Date.now())
+    .run();
+  return { following: true };
+}
+
+export async function isFollowingCategory(
+  env: Env,
+  userId: string | null,
+  categoryId: number,
+): Promise<boolean> {
+  if (!userId) return false;
+  const row = await first<{ n: number }>(
+    env,
+    'SELECT COUNT(*) AS n FROM category_follows WHERE user_id = ? AND category_id = ?',
+    userId,
+    categoryId,
+  );
+  return (row?.n ?? 0) > 0;
+}
+
+/** 用户关注的板块 */
+export async function followedCategories(env: Env, userId: string): Promise<Category[]> {
+  return all<Category>(
+    env,
+    `SELECT c.* FROM categories c
+       JOIN category_follows f ON f.category_id = c.id
+      WHERE f.user_id = ?
+      ORDER BY c.position ASC, c.id ASC`,
+    userId,
+  );
+}
+
+/**
+ * 新主题发布后，通知该板块的关注者。
+ * 限频：同一用户在同一个板块内，窗口期内只写一条通知；被限频的成员直接跳过，
+ * 不做「待补发」——用户打开板块就能看到全部新主题，没有必要滚动补发。
+ */
+export async function notifyCategoryFollowers(
+  env: Env,
+  input: { categoryId: number; topicId: number; authorId: string },
+): Promise<void> {
+  const now = Date.now();
+  const cutoff = now - CATEGORY_NOTIFY_WINDOW_MS;
+
+  // 只挑出窗口外（或从未通知过）的成员，一次查询拿到名单
+  const targets = await all<{ user_id: string }>(
+    env,
+    `SELECT f.user_id
+       FROM category_follows f
+       LEFT JOIN category_follow_digest d
+              ON d.user_id = f.user_id AND d.category_id = f.category_id
+      WHERE f.category_id = ?
+        AND f.user_id != ?
+        AND (d.last_notified IS NULL OR d.last_notified < ?)`,
+    input.categoryId,
+    input.authorId,
+    cutoff,
+  );
+  if (!targets.length) return;
+
+  const stmts = targets.flatMap((t) => [
+    env.DB.prepare(
+      `INSERT INTO notifications (user_id, actor_id, type, topic_id, post_id, created_at)
+       VALUES (?, ?, 'category', ?, NULL, ?)`,
+    ).bind(t.user_id, input.authorId, input.topicId, now),
+    env.DB.prepare(
+      `INSERT INTO category_follow_digest (user_id, category_id, last_notified) VALUES (?, ?, ?)
+       ON CONFLICT (user_id, category_id) DO UPDATE SET last_notified = excluded.last_notified`,
+    ).bind(t.user_id, input.categoryId, now),
+  ]);
+  await env.DB.batch(stmts);
+}
+
 /* ------------------------------------------------------------------ 用户 */
 
 export async function getUserByUsername(env: Env, username: string): Promise<User | null> {

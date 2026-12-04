@@ -159,7 +159,7 @@
   /* ---------------------------------------------------------------- follow */
 
   document.addEventListener('submit', function (e) {
-    var form = e.target.closest('form[data-follow]');
+    var form = e.target.closest('form[data-follow], form[data-follow-category]');
     if (!form || !window.fetch) return;
     e.preventDefault();
     postForm(form)
@@ -179,6 +179,123 @@
         if (msg) toast(msg, 'ok');
       })
       .catch(function () {});
+  });
+
+  /* ---------------------------------------------------------------- profile preview */
+
+  // 设置页资料编辑：边改边看，避免保存后才发现排版不对
+  var pp = document.querySelector('[data-profile-preview]');
+  if (pp) {
+    var ppName = document.getElementById('display_name');
+    var ppBio = document.getElementById('bio');
+    var ppAvatar = document.getElementById('avatar_url');
+    var ppLocation = document.getElementById('location');
+    var ppWebsite = document.getElementById('website');
+    var ppNameOut = pp.querySelector('[data-pp-name]');
+    var ppBioOut = pp.querySelector('[data-pp-bio]');
+    var ppAvatarWrap = pp.querySelector('[data-pp-avatar]');
+    var ppLocOut = pp.querySelector('[data-pp-location]');
+    var ppWebOut = pp.querySelector('[data-pp-website]');
+    var noBio = ppBioOut ? ppBioOut.getAttribute('data-fallback') || ppBioOut.textContent : '';
+
+    var syncPreview = function () {
+      if (ppName && ppNameOut) ppNameOut.textContent = ppName.value.trim() || ppNameOut.textContent;
+      if (ppBio && ppBioOut) ppBioOut.textContent = ppBio.value.trim() || noBio;
+
+      if (ppAvatar && ppAvatarWrap) {
+        var url = ppAvatar.value.trim();
+        if (/^(https?:\/\/|\/)/i.test(url)) {
+          var img = ppAvatarWrap.querySelector('img');
+          if (!img) {
+            img = document.createElement('img');
+            img.className = 'pp-avatar-img';
+            img.width = 64;
+            img.height = 64;
+            img.loading = 'lazy';
+            img.alt = '';
+            ppAvatarWrap.innerHTML = '';
+            ppAvatarWrap.appendChild(img);
+          }
+          if (img.getAttribute('src') !== url) img.src = url;
+        } else if (url === '') {
+          // 清空头像地址时保留一个占位圆，不闪成破图
+          var letter = ppAvatarWrap.querySelector('.avatar-letter');
+          if (!letter) {
+            var name = (ppName && ppName.value.trim()) || '?';
+            var span = document.createElement('span');
+            span.className = 'avatar avatar-letter pp-avatar-img';
+            span.textContent = Array.from(name)[0].toUpperCase();
+            ppAvatarWrap.innerHTML = '';
+            ppAvatarWrap.appendChild(span);
+          }
+        }
+      }
+
+      if (ppLocation && ppLocOut) {
+        ppLocOut.textContent = ppLocation.value.trim();
+        ppLocOut.hidden = !ppLocation.value.trim();
+      }
+      if (ppWebsite && ppWebOut) {
+        var site = ppWebsite.value.trim();
+        ppWebOut.hidden = !site;
+        if (site) {
+          ppWebOut.setAttribute('href', site);
+          ppWebOut.textContent = site.replace(/^https?:\/\//, '');
+        }
+      }
+    };
+
+    [ppName, ppBio, ppAvatar, ppLocation, ppWebsite].forEach(function (el) {
+      if (el) el.addEventListener('input', syncPreview);
+    });
+    syncPreview();
+  }
+
+  /* ---------------------------------------------------------------- bulk select */
+  // 收藏页 / 关注 tab 的多选：全选、计数、未选中时不做无效提交
+  document.querySelectorAll('form[data-bulk-form]').forEach(function (form) {
+    var all = form.querySelector('[data-bulk-all]');
+    var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="ids"]'));
+    var countEl = form.querySelector('[data-bulk-count]');
+    var submit = form.querySelector('[data-bulk-submit]');
+    var tpl = countEl ? countEl.getAttribute('data-template') || '' : '';
+
+    var selected = function () {
+      return boxes.filter(function (b) {
+        return b.checked;
+      });
+    };
+
+    var refresh = function () {
+      var n = selected().length;
+      if (countEl) countEl.textContent = n ? tpl.replace('{count}', String(n)) : '';
+      if (submit) submit.disabled = n === 0;
+      if (all) {
+        all.checked = n > 0 && n === boxes.length;
+        all.indeterminate = n > 0 && n < boxes.length;
+      }
+    };
+
+    if (all) {
+      all.addEventListener('change', function () {
+        boxes.forEach(function (b) {
+          b.checked = all.checked;
+        });
+        refresh();
+      });
+    }
+    boxes.forEach(function (b) {
+      b.addEventListener('change', refresh);
+    });
+
+    form.addEventListener('submit', function (e) {
+      if (!selected().length) {
+        e.preventDefault();
+        toast(form.getAttribute('data-bulk-empty') || 'Select at least one item first', 'error');
+      }
+    });
+
+    refresh();
   });
 
   /* ---------------------------------------------------------------- confirm */

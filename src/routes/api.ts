@@ -1,5 +1,5 @@
 import { get, post } from '../router';
-import { toggleBookmark, toggleFollow, toggleLike, getTopic, saveDraft } from '../lib/db';
+import { toggleBookmark, toggleCategoryFollow, toggleFollow, toggleLike, getTopic, saveDraft } from '../lib/db';
 import { renderMarkdown } from '../lib/markdown';
 import { imgbedConfig, uploadToImgbed } from '../lib/imgbed';
 import { clusterRateLimit, rateLimit } from '../lib/utils';
@@ -55,6 +55,23 @@ post('/api/follow', async (ctx) => {
   const result = await toggleFollow(ctx.env, ctx.user.id, topicId);
   if (wantsJson(ctx)) return ctx.json({ ok: true, ...result });
   return ctx.redirect(`/t/${topicId}`);
+});
+
+post('/api/follow-category', async (ctx) => {
+  if (!ctx.user) {
+    return wantsJson(ctx) ? ctx.json({ ok: false, error: 'unauthorized' }, 401) : ctx.redirect('/login');
+  }
+  const categoryId = Number.parseInt(String(ctx.form?.get('id') || ''), 10);
+  if (!Number.isFinite(categoryId) || categoryId <= 0) return ctx.json({ ok: false, error: 'bad_request' }, 400);
+
+  const category = await ctx.env.DB.prepare('SELECT slug FROM categories WHERE id = ?')
+    .bind(categoryId)
+    .first<{ slug: string }>();
+  if (!category) return ctx.json({ ok: false, error: 'not_found' }, 404);
+
+  const result = await toggleCategoryFollow(ctx.env, ctx.user.id, categoryId);
+  if (wantsJson(ctx)) return ctx.json({ ok: true, ...result });
+  return ctx.redirect(`/c/${category.slug}`);
 });
 
 /* ------------------------------------------------------------------ 草稿 */

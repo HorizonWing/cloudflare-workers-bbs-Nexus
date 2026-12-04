@@ -14,6 +14,7 @@ import {
   isBookmarked,
   isFollowing,
   notify,
+  notifyCategoryFollowers,
   notifyFollowers,
   notifyMentions,
 } from '../lib/db';
@@ -147,6 +148,9 @@ post('/new', async (ctx) => {
   if (topic && firstPost) {
     await notifyMentions(ctx.env, content, ctx.user, topicId, firstPost.id);
   }
+
+  // 关注该板块的成员：按 3 小时窗口限频，避免大板块刷屏
+  await notifyCategoryFollowers(ctx.env, { categoryId: category.id, topicId, authorId: ctx.user.id });
 
   return ctx.redirect(`/t/${topicId}`, 'compose.success');
 });
