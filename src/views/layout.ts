@@ -146,20 +146,20 @@ export function footer(ctx: Ctx): string {
       </p>
     </div>
     <div class="footer-col">
-      <h4>${e(ctx.t('footer.community'))}</h4>
+      <h2>${e(ctx.t('footer.community'))}</h2>
       <a class="footer-link" href="/">${e(ctx.t('nav.home'))}</a>
       <a class="footer-link" href="/categories">${e(ctx.t('nav.categories'))}</a>
       <a class="footer-link" href="/search">${e(ctx.t('nav.search'))}</a>
       <a class="footer-link" href="/tags">${e(ctx.t('tags.title'))}</a>
     </div>
     <div class="footer-col">
-      <h4>${e(ctx.t('footer.links'))}</h4>
+      <h2>${e(ctx.t('footer.links'))}</h2>
       <a class="footer-link" href="/feed.xml">${icon('link', 14)}${e(ctx.t('footer.rss'))}</a>
       <a class="footer-link" href="/sitemap.xml">Sitemap</a>
       <a class="footer-link" href="/about">${e(ctx.t('footer.about'))}</a>
     </div>
     <div class="footer-col">
-      <h4>${e(ctx.t('footer.language'))}</h4>
+      <h2>${e(ctx.t('footer.language'))}</h2>
       ${langSwitch(ctx)}
       <button class="footer-link" type="button" data-theme-toggle>${icon('sun', 14)}${e(ctx.t('nav.theme'))}</button>
       <span class="footer-copy">© ${new Date().getFullYear()} <a href="https://github.com/xfm0797/cloudflare-workers-bbs-Nexus" target="_blank" rel="noopener noreferrer" title="GitHub · cloudflare-workers-bbs-Nexus">${e(ctx.siteName)}</a></span>
@@ -285,7 +285,7 @@ export async function buildSidebar(
         : ''
     }
     <section class="side-card side-cta">
-      <h4>${e(ctx.t('home.join'))}</h4>
+      <h2>${e(ctx.t('home.join'))}</h2>
       <p>${e(ctx.t('home.joinDesc'))}</p>
       ${
         ctx.user

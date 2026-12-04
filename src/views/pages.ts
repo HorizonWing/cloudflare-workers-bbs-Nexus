@@ -6,6 +6,7 @@ import { avatar, catChip, csrfField, emptyState, icon, pagination, roleBadge, to
 import { layout } from './layout';
 import { enabledProviders } from '../lib/oauth';
 import { imgbedEnabled } from '../lib/imgbed';
+import { normalizeHeadingLevels } from '../lib/markdown';
 import { mailConfigured } from '../lib/mail';
 import { verificationRequired } from '../lib/emailverify';
 
@@ -97,7 +98,7 @@ export async function categoriesPage(ctx: Ctx, categories: Category[]): Promise<
       (c) => `<a class="category-card" href="/c/${e(c.slug)}" style="--c:${e(c.color || '#6366f1')}">
         <div class="category-icon">${icon(c.icon || 'chat', 22)}</div>
         <div class="category-body">
-          <h3>${e(categoryName(c, ctx.locale))}</h3>
+          <h2>${e(categoryName(c, ctx.locale))}</h2>
           <p>${e(categoryDesc(c, ctx.locale))}</p>
           <span class="category-meta">${c.topic_count} ${e(ctx.t('home.stats.topics'))} · ${c.post_count} ${e(
             ctx.t('home.stats.posts'),
@@ -314,7 +315,7 @@ export function postCard(ctx: Ctx, post: PostRow, topic: TopicRow, floor: number
 
   return `<article class="post-card ${isOp ? 'is-op' : ''}" id="p${post.id}">
     <aside class="post-author">
-      <a href="/u/${e(post.author_username)}">
+      <a href="/u/${e(post.author_username)}" aria-label="${e(author)}">
         ${avatar({ name: author, username: post.author_username, url: post.author_avatar, size: 44 })}
       </a>
       <a class="post-author-name" href="/u/${e(post.author_username)}">${e(author)}</a>
@@ -331,7 +332,7 @@ export function postCard(ctx: Ctx, post: PostRow, topic: TopicRow, floor: number
         ${post.reply_to_username ? `<span class="post-replyto">${icon('reply', 12)}${e(ctx.t('topic.replyTo'))} @${e(post.reply_to_username)}</span>` : ''}
         <a class="post-anchor" href="/t/${topic.id}#p${post.id}" aria-label="permalink">#${post.id}</a>
       </div>
-      <div class="md">${post.content_html}</div>
+      <div class="md">${normalizeHeadingLevels(post.content_html)}</div>
       <div class="post-actions">
         ${likeForm}
         ${

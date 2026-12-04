@@ -62,6 +62,8 @@ export function renderMarkdown(input: string): string {
   let paragraph: string[] = [];
   let quote: string[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
+  // 正文标题的相对层级：帖子本身已有 h1，正文从 h2 起
+  let lastHeading = 1;
 
   const flushParagraph = () => {
     if (paragraph.length) {
@@ -106,7 +108,10 @@ export function renderMarkdown(input: string): string {
     const heading = line.match(/^(#{1,4})\s+(.*)$/);
     if (heading) {
       flushAll();
-      const level = heading[1].length + 1; // h2 ~ h5
+      // 正文位于页面自己的 h1 之下，从 h2 起算；同时不允许跳级
+      // （作者写 ### 开头时，直接渲染 h4 会破坏标题层级，影响无障碍导航）
+      const level = Math.min(heading[1].length + 1, lastHeading + 1);
+      lastHeading = level;
       out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
       continue;
     }
@@ -158,6 +163,23 @@ export function renderMarkdown(input: string): string {
   let html = out.join('\n');
   html = html.replace(/@@IC(\d+)@@/g, (_m, i: string) => inlineCodes[Number(i)] ?? '');
   return html;
+}
+
+/**
+ * 把已存储的正文 HTML 的标题层级压平到从 h2 起、且不跳级。
+ *
+ * 老帖子写入时 `content_html` 已固化，正文里若出现 h4/h5，会与页面自身的
+ * h1 → h2 结构冲突（无障碍检查 heading-order）。这里只在渲染前做一次
+ * 归一化，不必回填历史数据。
+ */
+export function normalizeHeadingLevels(html: string): string {
+  if (!html || !/<h[2-5][\s>]/.test(html)) return html;
+  let prev = 1;
+  return html.replace(/<h([2-5])(\s[^>]*)?>([\s\S]*?)<\/h\1>/g, (_m, raw: string, attrs = '', inner: string) => {
+    const level = Math.min(Number(raw), prev + 1);
+    prev = level;
+    return `<h${level}${attrs}>${inner}</h${level}>`;
+  });
 }
 
 /** 从 Markdown 中提取 @提及 的用户名 */

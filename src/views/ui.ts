@@ -186,7 +186,7 @@ export function topicRow(ctx: Ctx, topic: TopicRow, opts: { snippet?: string; hi
       <div class="topic-row-head">
         ${catChip(ctx, topic)}${pinned}${featured}${locked}
       </div>
-      <h3 class="topic-row-title"><a href="/t/${topic.id}">${title}</a></h3>
+      <h2 class="topic-row-title"><a href="/t/${topic.id}">${title}</a></h2>
       ${summary}
       <div class="topic-row-meta">
         <span class="meta-author">${e(author)}</span>
@@ -211,7 +211,7 @@ export function topicRow(ctx: Ctx, topic: TopicRow, opts: { snippet?: string; hi
 export function emptyState(title: string, desc?: string, action?: string): string {
   return `<div class="empty-state">
     <div class="empty-icon">${icon('message', 28)}</div>
-    <h3>${e(title)}</h3>
+    <h2>${e(title)}</h2>
     ${desc ? `<p>${e(desc)}</p>` : ''}
     ${action || ''}
   </div>`;
