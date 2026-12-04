@@ -77,8 +77,10 @@ jobs:
         if: ${{ steps.gate.outputs.ready == 'true' && inputs.run_seed }}
         run: npx wrangler d1 execute cf-bbs --remote --file=./seed.sql --yes
 
+      # secrets 上下文不允许出现在 if 条件里（workflow 会整体解析失败），
+      # 因此先把值提升到 job 级 env，再判断是否为空。
       - name: Sync SESSION_SECRET
-        if: ${{ steps.gate.outputs.ready == 'true' && secrets.SESSION_SECRET != '' }}
+        if: ${{ steps.gate.outputs.ready == 'true' && env.SESSION_SECRET != '' }}
         env:
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
         run: printf '%s' "$SESSION_SECRET" | npx wrangler secret put SESSION_SECRET
