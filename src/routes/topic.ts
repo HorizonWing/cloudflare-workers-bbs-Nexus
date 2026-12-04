@@ -5,13 +5,16 @@ import {
   editPost,
   getCategoryBySlug,
   getCategories,
+  getDraft,
   getPostForEdit,
   getPosts,
   getTopic,
   getTopicRow,
   incrementViews,
   isBookmarked,
+  isFollowing,
   notify,
+  notifyFollowers,
   notifyMentions,
 } from '../lib/db';
 import { isMuted } from '../lib/db';
@@ -49,9 +52,10 @@ get('/t/:id', async (ctx) => {
     }
   }
 
-  const [categories, bookmarked] = await Promise.all([
+  const [categories, bookmarked, following] = await Promise.all([
     getCategories(ctx.env),
     isBookmarked(ctx.env, ctx.user?.id ?? null, id),
+    isFollowing(ctx.env, ctx.user?.id ?? null, id),
   ]);
   const sidebar = await buildSidebar(ctx, categories);
 
@@ -64,6 +68,7 @@ get('/t/:id', async (ctx) => {
       page,
       totalPages: first.totalPages,
       bookmarked,
+      following,
       canModerate: isStaff(ctx.user),
       sort,
       sidebar,
@@ -80,7 +85,16 @@ get('/new', async (ctx) => {
   );
   if (!categories.length) return ctx.html(errorPage(ctx, 403, ctx.t('admin.noPermission')), 403);
 
-  return ctx.html(composePage(ctx, categories, ctx.query.get('category') || undefined));
+  // 账号草稿：换设备 / 清缓存后仍能接着写
+  const draft = await getDraft(ctx.env, ctx.user.id, 'new');
+  return ctx.html(
+    composePage(
+      ctx,
+      categories,
+      ctx.query.get('category') || undefined,
+      draft ? { title: draft.title, content: draft.content, tags: draft.tags, savedAt: draft.updated_at } : undefined,
+    ),
+  );
 });
 
 post('/new', async (ctx) => {
@@ -184,6 +198,9 @@ post('/t/:id/reply', async (ctx) => {
   }
   await notifyMentions(ctx.env, content, ctx.user, id, postId);
 
+  // 关注该主题的成员：有新回复就通知（主题作者和发帖人已由上面的 notify 覆盖，这里排除避免重复）
+  await notifyFollowers(ctx.env, { topicId: id, actorId: ctx.user.id, postId, authorId: topic.author_id });
+
   const total = topic.reply_count + 2;
   const lastPage = Math.ceil(total / POSTS_PER_PAGE);
   return ctx.redirect(`/t/${id}?page=${lastPage}#p${postId}`, 'topic.replySuccess');
@@ -204,7 +221,14 @@ get('/post/:id/edit', async (ctx) => {
   if (!ctx.user) return ctx.redirect(`/login?next=/post/${postId}/edit`);
   if (ctx.user.id !== post.author_id) return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
 
-  return ctx.html(editPage(ctx, post), 200, { headers: { 'cache-control': 'no-store' } });
+  // 只在该楼层的草稿确实比原文新时才覆盖，避免旧草稿把刚保存的内容盖回去
+  const draft = await getDraft(ctx.env, ctx.user.id, 'edit', null, postId);
+  const draftView =
+    draft && draft.updated_at > 0 && draft.content.trim() && draft.content !== post.content
+      ? { content: draft.content, savedAt: draft.updated_at }
+      : undefined;
+
+  return ctx.html(editPage(ctx, post, draftView), 200, { headers: { 'cache-control': 'no-store' } });
 });
 
 post('/post/:id/edit', async (ctx) => {

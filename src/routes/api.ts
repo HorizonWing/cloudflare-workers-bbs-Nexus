@@ -1,5 +1,5 @@
 import { get, post } from '../router';
-import { toggleBookmark, toggleLike, getTopic } from '../lib/db';
+import { toggleBookmark, toggleFollow, toggleLike, getTopic, saveDraft } from '../lib/db';
 import { renderMarkdown } from '../lib/markdown';
 import { imgbedConfig, uploadToImgbed } from '../lib/imgbed';
 import { clusterRateLimit, rateLimit } from '../lib/utils';
@@ -43,6 +43,42 @@ post('/api/bookmark', async (ctx) => {
   const result = await toggleBookmark(ctx.env, ctx.user.id, topicId);
   if (wantsJson(ctx)) return ctx.json({ ok: true, ...result });
   return ctx.redirect(`/t/${topicId}`);
+});
+
+post('/api/follow', async (ctx) => {
+  if (!ctx.user) {
+    return wantsJson(ctx) ? ctx.json({ ok: false, error: 'unauthorized' }, 401) : ctx.redirect('/login');
+  }
+  const topicId = Number.parseInt(String(ctx.form?.get('id') || ''), 10);
+  if (!Number.isFinite(topicId) || topicId <= 0) return ctx.json({ ok: false, error: 'bad_request' }, 400);
+
+  const result = await toggleFollow(ctx.env, ctx.user.id, topicId);
+  if (wantsJson(ctx)) return ctx.json({ ok: true, ...result });
+  return ctx.redirect(`/t/${topicId}`);
+});
+
+/* ------------------------------------------------------------------ 草稿 */
+
+/** 保存草稿（autosave 或手动保存）：内容为空即删除该槽位 */
+post('/api/draft', async (ctx) => {
+  if (!ctx.user) return ctx.json({ ok: false, error: 'unauthorized' }, 401);
+
+  const kindRaw = String(ctx.form?.get('kind') || 'new');
+  const kind = kindRaw === 'reply' || kindRaw === 'edit' ? kindRaw : 'new';
+  const rawTopic = Number.parseInt(String(ctx.form?.get('topic_id') || ''), 10);
+  const rawPost = Number.parseInt(String(ctx.form?.get('post_id') || ''), 10);
+
+  await saveDraft(ctx.env, {
+    userId: ctx.user.id,
+    kind,
+    topicId: Number.isFinite(rawTopic) && rawTopic > 0 ? rawTopic : null,
+    postId: Number.isFinite(rawPost) && rawPost > 0 ? rawPost : null,
+    title: String(ctx.form?.get('title') || ''),
+    content: String(ctx.form?.get('content') || '').slice(0, 40000),
+    tags: String(ctx.form?.get('tags') || ''),
+  });
+
+  return ctx.json({ ok: true });
 });
 
 post('/api/preview', async (ctx) => {

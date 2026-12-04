@@ -1,6 +1,6 @@
 import type { Ctx, PostRow, TopicRow } from '../types';
 import type { Category, Topic, User } from '../lib/types';
-import type { EditablePost, NotificationRow } from '../lib/db';
+import type { EditablePost, NotificationRow, DraftRow } from '../lib/db';
 import { categoryDesc, categoryName, formatDate, formatDateTime, formatRelative } from '../lib/i18n';
 import { escapeHtml as e } from '../lib/utils';
 import { avatar, catChip, csrfField, emptyState, icon, pagination, roleBadge, topicRow } from './ui';
@@ -159,6 +159,7 @@ export function topicPage(
     page: number;
     totalPages: number;
     bookmarked: boolean;
+    following?: boolean;
     canModerate: boolean;
     sort: 'asc' | 'desc';
     sidebar: string;
@@ -194,10 +195,20 @@ export function topicPage(
             ? `<form class="bookmark-form ${data.bookmarked ? 'is-active' : ''}" method="post" action="/api/bookmark" data-bookmark="${topic.id}">
                 ${csrfField(ctx)}
                 <input type="hidden" name="id" value="${topic.id}" />
-                <button class="btn btn-ghost btn-xs bookmark-btn" type="submit">
+                <button class="btn btn-ghost btn-xs bookmark-btn" type="submit" title="${e(ctx.t('topic.bookmarkHint'))}">
                   ${icon('bookmark', 14)}<span class="bookmark-label" data-on="${e(ctx.t('topic.bookmarked'))}" data-off="${e(
                     ctx.t('topic.bookmark'),
                   )}">${e(data.bookmarked ? ctx.t('topic.bookmarked') : ctx.t('topic.bookmark'))}</span>
+                </button>
+              </form>
+              <form class="follow-form ${data.following ? 'is-active' : ''}" method="post" action="/api/follow" data-follow="${topic.id}"
+                data-toast-on="${e(ctx.t('topic.followOn'))}" data-toast-off="${e(ctx.t('topic.followOff'))}">
+                ${csrfField(ctx)}
+                <input type="hidden" name="id" value="${topic.id}" />
+                <button class="btn btn-ghost btn-xs follow-btn" type="submit" title="${e(ctx.t('topic.followHint'))}">
+                  ${icon('bell', 14)}<span class="follow-label" data-on="${e(ctx.t('topic.following'))}" data-off="${e(
+                    ctx.t('topic.follow'),
+                  )}">${e(data.following ? ctx.t('topic.following') : ctx.t('topic.follow'))}</span>
                 </button>
               </form>
               <a class="btn btn-primary btn-xs topic-reply-btn" href="#replyForm">${icon('reply', 14)}${e(ctx.t('topic.reply'))}</a>`
@@ -372,7 +383,12 @@ export function postCard(ctx: Ctx, post: PostRow, topic: TopicRow, floor: number
 
 /* ------------------------------------------------------------------ 发布 */
 
-export function composePage(ctx: Ctx, categories: Category[], presetCategory?: string): string {
+export function composePage(
+  ctx: Ctx,
+  categories: Category[],
+  presetCategory?: string,
+  draft?: { title?: string; content?: string; tags?: string; savedAt?: number },
+): string {
   const options = categories
     .map(
       (c) =>
@@ -391,9 +407,9 @@ export function composePage(ctx: Ctx, categories: Category[], presetCategory?: s
       ${csrfField(ctx)}
       <div class="field">
         <label class="label" for="title">${e(ctx.t('compose.titleLabel'))}</label>
-        <input class="input" id="title" name="title" type="text" required minlength="4" maxlength="120" placeholder="${e(
-          ctx.t('compose.titlePlaceholder'),
-        )}" autofocus />
+        <input class="input" id="title" name="title" type="text" required minlength="4" maxlength="120" value="${e(
+          draft?.title || '',
+        )}" placeholder="${e(ctx.t('compose.titlePlaceholder'))}" autofocus />
       </div>
       <div class="field">
         <label class="label" for="category">${e(ctx.t('compose.category'))}</label>
@@ -419,7 +435,7 @@ export function composePage(ctx: Ctx, categories: Category[], presetCategory?: s
         </div>
         <textarea class="textarea" id="content" name="content" data-preview-area rows="12" required minlength="10" maxlength="20000" placeholder="${e(
           ctx.t('compose.contentPlaceholder'),
-        )}"></textarea>
+        )}">${e(draft?.content || '')}</textarea>
         <div class="md preview-box" id="previewBox" hidden></div>
         <div class="composer-foot">
           <span class="hint">${icon('code', 13)}${e(ctx.t('compose.markdownTip'))}</span>
@@ -428,9 +444,16 @@ export function composePage(ctx: Ctx, categories: Category[], presetCategory?: s
       </div>
       <div class="field">
         <label class="label" for="tags">${e(ctx.t('compose.tags'))}</label>
-        <input class="input" id="tags" name="tags" type="text" maxlength="80" placeholder="discussion, feedback" />
+        <input class="input" id="tags" name="tags" type="text" maxlength="80" value="${e(draft?.tags || '')}" placeholder="discussion, feedback" />
         <span class="hint">${e(ctx.t('compose.tagsHint'))}</span>
       </div>
+      ${
+        draft
+          ? `<p class="draft-notice">${icon('file', 13)}${e(
+              ctx.t('user.draftRestored', { time: formatRelative(draft.savedAt || Date.now(), ctx.locale, ctx.t) }),
+            )}</p>`
+          : ''
+      }
       <div class="compose-actions">
         <a class="btn btn-ghost" href="/">${e(ctx.t('action.cancel'))}</a>
         <button class="btn btn-primary" type="submit">${icon('plus', 16)}${e(ctx.t('compose.submit'))}</button>
@@ -666,12 +689,31 @@ export function profilePage(
         <a class="tab ${data.tab === 'topics' ? 'is-active' : ''}" href="/u/${e(p.username)}">${e(ctx.t('user.topics'))}</a>
         <a class="tab ${data.tab === 'replies' ? 'is-active' : ''}" href="/u/${e(p.username)}?tab=replies">${e(ctx.t('user.replies'))}</a>
         <a class="tab ${data.tab === 'mentions' ? 'is-active' : ''}" href="/u/${e(p.username)}?tab=mentions">${e(ctx.t('user.mentions'))}</a>
+        ${
+          data.isSelf
+            ? `<a class="tab ${data.tab === 'bookmarks' ? 'is-active' : ''}" href="/u/${e(p.username)}?tab=bookmarks">${e(
+                ctx.t('user.bookmarks'),
+              )}</a>
+               <a class="tab ${data.tab === 'following' ? 'is-active' : ''}" href="/u/${e(p.username)}?tab=following">${e(
+                 ctx.t('user.following'),
+               )}</a>`
+            : ''
+        }
       </div>
     </div>
     <div class="topic-list">${
       data.topics.length
         ? data.topics.map((t) => topicRow(ctx, t)).join('')
-        : emptyState(data.tab === 'replies' ? ctx.t('user.replies') : ctx.t('user.topics'), ctx.t('state.empty'))
+        : emptyState(
+            data.tab === 'bookmarks'
+              ? ctx.t('user.bookmarks')
+              : data.tab === 'following'
+                ? ctx.t('user.following')
+                : data.tab === 'replies'
+                  ? ctx.t('user.replies')
+                  : ctx.t('user.topics'),
+            ctx.t(data.tab === 'bookmarks' || data.tab === 'following' ? 'user.emptyPrivate' : 'state.empty'),
+          )
     }</div>`;
 
   return layout(ctx, { body, title: p.display_name, description: p.bio || undefined });
@@ -878,6 +920,64 @@ export function bookmarksPage(ctx: Ctx, topics: TopicRow[]): string {
       topics.length ? topics.map((t) => topicRow(ctx, t)).join('') : emptyState(ctx.t('nav.bookmarks'), ctx.t('state.empty'))
     }</div>`;
   return layout(ctx, { body, title: ctx.t('nav.bookmarks') });
+}
+
+/* ------------------------------------------------------------------ 草稿 */
+
+export function draftsPage(ctx: Ctx, drafts: DraftRow[]): string {
+  const kindLabel = (kind: string) =>
+    kind === 'reply' ? ctx.t('user.draftReply') : kind === 'edit' ? ctx.t('user.draftEdit') : ctx.t('user.draftNew');
+
+  /** 继续编辑的目标地址：新主题→/new，回复→主题页锚点，编辑→编辑页 */
+  const continueHref = (d: DraftRow): string => {
+    if (d.kind === 'edit' && d.post_id) return `/post/${d.post_id}/edit`;
+    if (d.kind === 'reply' && d.topic_id) return `/t/${d.topic_id}`;
+    return '/new';
+  };
+
+  const items = drafts
+    .map((d) => {
+      const preview = d.content.replace(/\s+/g, ' ').trim();
+      const snippet = preview.length > 140 ? `${preview.slice(0, 140)}…` : preview || '—';
+      // 新主题：标题就是草稿标题；回复 / 编辑：标题用所属主题，避免标签行与大标题重复
+      const title =
+        d.kind === 'new'
+          ? d.title.trim() || ctx.t('user.draftUntitled')
+          : (d.topic_title || '').trim() || d.title.trim() || ctx.t('user.draftUntitled');
+      return `<article class="draft-card">
+        <div class="draft-main">
+          <div class="draft-head">
+            <span class="pill pill-draft">${e(kindLabel(d.kind))}</span>
+            ${
+              d.topic_title && d.kind !== 'new'
+                ? `<a class="draft-topic" href="/t/${d.topic_id}">#${d.topic_id}</a>`
+                : ''
+            }
+            <span class="draft-time">${e(formatRelative(d.updated_at, ctx.locale, ctx.t))}</span>
+          </div>
+          <h2 class="draft-title"><a href="${e(continueHref(d))}">${e(title)}</a></h2>
+          <p class="draft-snippet">${e(snippet)}</p>
+        </div>
+        <div class="draft-actions">
+          <a class="btn btn-primary btn-sm" href="${e(continueHref(d))}">${icon('edit', 14)}${e(ctx.t('user.draftContinue'))}</a>
+          <form method="post" action="/drafts/${d.id}/delete" data-confirm="${e(ctx.t('admin.confirmDelete'))}">
+            ${csrfField(ctx)}
+            <button class="btn btn-ghost btn-sm is-danger-text" type="submit">${icon('trash', 14)}${e(ctx.t('user.draftDelete'))}</button>
+          </form>
+        </div>
+      </article>`;
+    })
+    .join('');
+
+  const body = `<div class="page-head">
+      <h1>${e(ctx.t('user.drafts'))}</h1>
+      <p>${e(ctx.t('user.draftsDesc'))}</p>
+    </div>
+    <div class="draft-list">${
+      drafts.length ? items : emptyState(ctx.t('user.draftEmpty'), ctx.t('user.draftEmptyDesc'))
+    }</div>`;
+
+  return layout(ctx, { body, title: ctx.t('user.drafts'), noindex: true });
 }
 
 /* ------------------------------------------------------------------ 搜索 */

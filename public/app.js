@@ -156,6 +156,31 @@
       .catch(function () {});
   });
 
+  /* ---------------------------------------------------------------- follow */
+
+  document.addEventListener('submit', function (e) {
+    var form = e.target.closest('form[data-follow]');
+    if (!form || !window.fetch) return;
+    e.preventDefault();
+    postForm(form)
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (data) {
+        if (!data.ok) return;
+        form.classList.toggle('is-active', data.following);
+        var label = form.querySelector('.follow-label');
+        if (label) {
+          label.textContent = data.following
+            ? label.getAttribute('data-on') || '已关注'
+            : label.getAttribute('data-off') || '关注';
+        }
+        var msg = form.getAttribute(data.following ? 'data-toast-on' : 'data-toast-off');
+        if (msg) toast(msg, 'ok');
+      })
+      .catch(function () {});
+  });
+
   /* ---------------------------------------------------------------- confirm */
 
   document.addEventListener('submit', function (e) {
@@ -488,6 +513,40 @@
     draftTargets.push([el, 'cfbbs-draft:dm:' + location.pathname]);
   });
 
+  // 草稿保存到两种地方：
+  //   1. localStorage —— 永远可用，无账号 / 未登录时就是它
+  //   2. 账号草稿（/api/draft）—— 登录后额外同步一份，换设备也能接着写
+  // 服务端失败不影响本地保存，只是不会跨设备。
+  var draftSignedIn = document.body.getAttribute('data-auth') === '1';
+
+  // 服务端同步需要的槽位信息（kind + 关联的主题 / 楼层）
+  function draftSlot() {
+    var newForm = document.getElementById('composeForm');
+    if (newForm) return { kind: 'new', topicId: null, postId: null };
+    var editArea = document.getElementById('editContent');
+    if (editArea && editMatch) return { kind: 'edit', topicId: null, postId: Number(editMatch[1]) };
+    if (replyBox && topicMatch) return { kind: 'reply', topicId: Number(topicMatch[1]), postId: null };
+    return null;
+  }
+
+  function syncDraftToServer(slot, titleEl, contentEl, tagsEl) {
+    if (!draftSignedIn || !window.fetch) return;
+    var fd = new FormData();
+    fd.append('_csrf', csrf());
+    fd.append('kind', slot.kind);
+    if (slot.topicId) fd.append('topic_id', String(slot.topicId));
+    if (slot.postId) fd.append('post_id', String(slot.postId));
+    if (titleEl) fd.append('title', titleEl.value);
+    fd.append('content', contentEl.value);
+    if (tagsEl) fd.append('tags', tagsEl.value);
+    fetch('/api/draft', {
+      method: 'POST',
+      body: fd,
+      credentials: 'same-origin',
+      headers: { accept: 'application/json', 'x-csrf-token': csrf() },
+    }).catch(function () {});
+  }
+
   draftTargets.forEach(function (pair) {
     var el = pair[0];
     var key = pair[1];
@@ -509,7 +568,18 @@
           if (el.value.trim()) localStorage.setItem(key, el.value);
           else localStorage.removeItem(key);
         } catch (e) {}
-      }, 600);
+        // 同一表单里的标题 / 标签也一起带上，草稿列表才能显示有意义的名字
+        var form = el.form;
+        var slot = draftSlot();
+        if (form && slot) {
+          syncDraftToServer(
+            slot,
+            form.querySelector('input[name="title"]'),
+            form.querySelector('textarea[name="content"]'),
+            form.querySelector('input[name="tags"]'),
+          );
+        }
+      }, 700);
     });
 
     // 提交成功即清除（跟随表单提交；失败时刷新会恢复）
@@ -518,6 +588,23 @@
         try {
           localStorage.removeItem(key);
         } catch (e) {}
+        // 服务端那份也删掉，否则草稿列表会留着已经发布过的内容
+        var slot = draftSlot();
+        if (slot && draftSignedIn && window.fetch) {
+          var fd = new FormData();
+          fd.append('_csrf', csrf());
+          fd.append('kind', slot.kind);
+          if (slot.topicId) fd.append('topic_id', String(slot.topicId));
+          if (slot.postId) fd.append('post_id', String(slot.postId));
+          fd.append('content', '');
+          fetch('/api/draft', {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+            keepalive: true,
+            headers: { accept: 'application/json', 'x-csrf-token': csrf() },
+          }).catch(function () {});
+        }
       });
     }
   });

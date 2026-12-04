@@ -1,8 +1,11 @@
 import { get, post } from '../router';
 import {
   bookmarkedTopics,
+  deleteDraft,
+  followedTopics,
   getUserByUsername,
   likesReceived,
+  listDrafts,
   listNotifications,
   listTopics,
   markAllNotificationsRead,
@@ -10,7 +13,8 @@ import {
   topicsMentioning,
   topicsRepliedBy,
 } from '../lib/db';
-import { bookmarksPage, errorPage, notificationsPage, profilePage, settingsPage } from '../views/pages';
+import type { TopicRow } from '../lib/db';
+import { bookmarksPage, draftsPage, errorPage, notificationsPage, profilePage, settingsPage } from '../views/pages';
 import { createSessionCookie, hashPassword, isValidEmail, passwordIterations, verifyPassword } from '../lib/auth';
 import { issueVerification } from '../lib/emailverify';
 import type { User } from '../lib/types';
@@ -26,20 +30,39 @@ function safeUrl(raw: string): string | null {
 
 /* ------------------------------------------------------------------ 个人主页 */
 
+const PROFILE_TABS = ['topics', 'replies', 'mentions', 'bookmarks', 'following'] as const;
+type ProfileTab = (typeof PROFILE_TABS)[number];
+
 get('/u/:username', async (ctx) => {
   const profile = await getUserByUsername(ctx.env, ctx.params.username);
   if (!profile) return ctx.html(errorPage(ctx, 404, ctx.t('user.notFound')), 404);
 
   const tabRaw = ctx.query.get('tab') || 'topics';
-  const tab = ['replies', 'mentions'].includes(tabRaw) ? tabRaw : 'topics';
-  const [topics, likes] = await Promise.all([
-    tab === 'replies'
-      ? topicsRepliedBy(ctx.env, profile.id, 30)
-      : tab === 'mentions'
-        ? topicsMentioning(ctx.env, profile.username, profile.id, 30)
-        : listTopics(ctx.env, { authorId: profile.id, sort: 'latest', perPage: 30 }).then((r) => r.topics),
-    likesReceived(ctx.env, profile.id),
-  ]);
+  const tab: ProfileTab = (PROFILE_TABS as readonly string[]).includes(tabRaw) ? (tabRaw as ProfileTab) : 'topics';
+  const isSelf = ctx.user?.id === profile.id;
+
+  // 收藏 / 关注属于私人数据，只有本人能看到自己的
+  const privateTab = tab === 'bookmarks' || tab === 'following';
+  if (privateTab && !isSelf) {
+    return ctx.html(errorPage(ctx, 403, ctx.t('user.privateTab')), 403);
+  }
+
+  const loadTopics = async (): Promise<TopicRow[]> => {
+    switch (tab) {
+      case 'replies':
+        return topicsRepliedBy(ctx.env, profile.id, 30);
+      case 'mentions':
+        return topicsMentioning(ctx.env, profile.username, profile.id, 30);
+      case 'bookmarks':
+        return bookmarkedTopics(ctx.env, profile.id, 40);
+      case 'following':
+        return followedTopics(ctx.env, profile.id, 40);
+      default:
+        return listTopics(ctx.env, { authorId: profile.id, sort: 'latest', perPage: 30 }).then((r) => r.topics);
+    }
+  };
+
+  const [topics, likes] = await Promise.all([loadTopics(), likesReceived(ctx.env, profile.id)]);
 
   return ctx.html(
     profilePage(ctx, {
@@ -47,7 +70,7 @@ get('/u/:username', async (ctx) => {
       topics,
       likes,
       tab,
-      isSelf: ctx.user?.id === profile.id,
+      isSelf,
     }),
   );
 });
@@ -230,4 +253,19 @@ get('/bookmarks', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login?next=/bookmarks');
   const topics = await bookmarkedTopics(ctx.env, ctx.user.id, 40);
   return ctx.html(bookmarksPage(ctx, topics));
+});
+
+/* ------------------------------------------------------------------ 草稿 */
+
+get('/drafts', async (ctx) => {
+  if (!ctx.user) return ctx.redirect('/login?next=/drafts');
+  const drafts = await listDrafts(ctx.env, ctx.user.id, 60);
+  return ctx.html(draftsPage(ctx, drafts));
+});
+
+post('/drafts/:id/delete', async (ctx) => {
+  if (!ctx.user) return ctx.redirect('/login?next=/drafts');
+  const id = Number.parseInt(ctx.params.id, 10);
+  if (Number.isFinite(id) && id > 0) await deleteDraft(ctx.env, ctx.user.id, id);
+  return ctx.redirect('/drafts', 'user.draftDeleted');
 });

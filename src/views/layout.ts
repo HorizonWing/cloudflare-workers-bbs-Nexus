@@ -80,6 +80,7 @@ export function header(ctx: Ctx, activeKey?: string): string {
                  <a class="dropdown-item" href="/u/${e(u.username)}">${icon('user', 16)}${e(ctx.t('nav.profile'))}</a>
                  <a class="dropdown-item" href="/messages">${icon('mail', 16)}${e(ctx.t('nav.messages'))}${(ctx.unreadDm ?? 0) > 0 ? ` <span class="dropdown-badge">${ctx.unreadDm}</span>` : ''}</a>
                  <a class="dropdown-item" href="/bookmarks">${icon('bookmark', 16)}${e(ctx.t('nav.bookmarks'))}</a>
+                 <a class="dropdown-item" href="/drafts">${icon('file', 16)}${e(ctx.t('user.drafts'))}</a>
                  <a class="dropdown-item" href="/settings">${icon('settings', 16)}${e(ctx.t('nav.settings'))}</a>
                  ${u.role === 'admin' || u.role === 'moderator' ? `<a class="dropdown-item" href="/admin">${icon('shield', 16)}${e(ctx.t('nav.admin'))}</a>` : ''}
                  <div class="dropdown-sep"></div>
@@ -107,6 +108,7 @@ export function header(ctx: Ctx, activeKey?: string): string {
     <a class="mobile-link" href="/categories">${icon('listIcon', 17)}${e(ctx.t('nav.categories'))}</a>
     <a class="mobile-link" href="/tags">${icon('tag', 17)}${e(ctx.t('tags.title'))}</a>
     <a class="mobile-link" href="/new">${icon('plus', 17)}${e(ctx.t('nav.newTopic'))}</a>
+    ${u ? `<a class="mobile-link" href="/drafts">${icon('file', 17)}${e(ctx.t('user.drafts'))}</a>` : ''}
     ${u ? `<a class="mobile-link" href="/notifications">${icon('bell', 17)}${e(ctx.t('nav.notifications'))}</a>
     <a class="mobile-link" href="/messages">${icon('mail', 17)}${e(ctx.t('nav.messages'))}${(ctx.unreadDm ?? 0) > 0 ? ` (${ctx.unreadDm})` : ''}</a>` : ''}
   </div>
@@ -198,7 +200,7 @@ ${
 <link rel="stylesheet" href="/app.css" />
 <script>(function(){try{var t=localStorage.getItem('cfbbs-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script>
 </head>
-<body class="${bodyClass}">
+<body class="${bodyClass}"${ctx.user ? ' data-auth="1"' : ''}>
 <a class="skip-link" href="#main">${ctx.locale === 'zh-CN' ? '跳到主要内容' : 'Skip to content'}</a>
 ${header(ctx, opts.active)}
 <div class="container shell ${opts.sidebar ? 'has-sidebar' : ''}">

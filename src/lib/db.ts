@@ -411,6 +411,173 @@ export async function isBookmarked(env: Env, userId: string | null, topicId: num
   return (row?.n ?? 0) > 0;
 }
 
+/* ------------------------------------------------------------------ 关注 */
+
+/**
+ * 关注 / 取消关注主题。
+ * 与收藏分开：关注只表示「有新回复时通知我」，不影响收藏列表。
+ */
+export async function toggleFollow(env: Env, userId: string, topicId: number): Promise<{ following: boolean }> {
+  const existing = await first<{ n: number }>(
+    env,
+    'SELECT COUNT(*) AS n FROM topic_follows WHERE user_id = ? AND topic_id = ?',
+    userId,
+    topicId,
+  );
+  if ((existing?.n ?? 0) > 0) {
+    await env.DB.prepare('DELETE FROM topic_follows WHERE user_id = ? AND topic_id = ?').bind(userId, topicId).run();
+    return { following: false };
+  }
+  await env.DB.prepare('INSERT OR IGNORE INTO topic_follows (user_id, topic_id, created_at) VALUES (?, ?, ?)')
+    .bind(userId, topicId, Date.now())
+    .run();
+  return { following: true };
+}
+
+export async function isFollowing(env: Env, userId: string | null, topicId: number): Promise<boolean> {
+  if (!userId) return false;
+  const row = await first<{ n: number }>(
+    env,
+    'SELECT COUNT(*) AS n FROM topic_follows WHERE user_id = ? AND topic_id = ?',
+    userId,
+    topicId,
+  );
+  return (row?.n ?? 0) > 0;
+}
+
+/** 用户关注的主题列表 */
+export async function followedTopics(env: Env, userId: string, limit = 40): Promise<TopicRow[]> {
+  return all<TopicRow>(
+    env,
+    `${TOPIC_SELECT}
+     JOIN topic_follows f ON f.topic_id = t.id
+     WHERE f.user_id = ? AND t.is_deleted = 0
+     ORDER BY t.last_post_at DESC LIMIT ?`,
+    userId,
+    limit,
+  );
+}
+
+/**
+ * 给一个主题的所有关注者发通知（跳过作者本人与刚刚发帖的人）。
+ * 新回复走这条路径，主题作者另外由单条 notify 通知，不会重复。
+ */
+export async function notifyFollowers(
+  env: Env,
+  input: { topicId: number; actorId: string; postId: number; authorId: string },
+): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO notifications (user_id, actor_id, type, topic_id, post_id, created_at)
+     SELECT f.user_id, ?, 'follow', ?, ?, ?
+       FROM topic_follows f
+      WHERE f.topic_id = ? AND f.user_id != ? AND f.user_id != ?`,
+  )
+    .bind(input.actorId, input.topicId, input.postId, Date.now(), input.topicId, input.actorId, input.authorId)
+    .run();
+}
+
+/* ------------------------------------------------------------------ 草稿 */
+
+export interface DraftRow {
+  id: number;
+  user_id: string;
+  kind: 'new' | 'reply' | 'edit';
+  topic_id: number | null;
+  post_id: number | null;
+  title: string;
+  content: string;
+  tags: string;
+  created_at: number;
+  updated_at: number;
+  /** 关联主题标题（草稿列表展示用） */
+  topic_title?: string | null;
+}
+
+/**
+ * 保存草稿：同一用户同一槽位（kind + 主题 / 楼层）只保留一份，重复保存即覆盖。
+ * 内容为空时视为删除，避免留下空草稿。
+ */
+export async function saveDraft(
+  env: Env,
+  input: {
+    userId: string;
+    kind: 'new' | 'reply' | 'edit';
+    topicId?: number | null;
+    postId?: number | null;
+    title?: string;
+    content: string;
+    tags?: string;
+  },
+): Promise<void> {
+  const topicId = input.topicId ?? null;
+  const postId = input.postId ?? null;
+  if (!input.content.trim() && !(input.title || '').trim()) {
+    await env.DB.prepare(
+      `DELETE FROM drafts WHERE user_id = ? AND kind = ?
+         AND COALESCE(topic_id, 0) = COALESCE(?, 0) AND COALESCE(post_id, 0) = COALESCE(?, 0)`,
+    )
+      .bind(input.userId, input.kind, topicId, postId)
+      .run();
+    return;
+  }
+  const now = Date.now();
+  await env.DB.prepare(
+    `INSERT INTO drafts (user_id, kind, topic_id, post_id, title, content, tags, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (user_id, kind, COALESCE(topic_id, 0), COALESCE(post_id, 0))
+     DO UPDATE SET title = excluded.title, content = excluded.content, tags = excluded.tags, updated_at = excluded.updated_at`,
+  )
+    .bind(
+      input.userId,
+      input.kind,
+      topicId,
+      postId,
+      (input.title || '').slice(0, 200),
+      input.content.slice(0, 40000),
+      (input.tags || '').slice(0, 200),
+      now,
+      now,
+    )
+    .run();
+}
+
+export async function listDrafts(env: Env, userId: string, limit = 50): Promise<DraftRow[]> {
+  return all<DraftRow>(
+    env,
+    `SELECT d.*, t.title AS topic_title
+       FROM drafts d
+       LEFT JOIN topics t ON t.id = d.topic_id AND t.is_deleted = 0
+      WHERE d.user_id = ?
+      ORDER BY d.updated_at DESC LIMIT ?`,
+    userId,
+    limit,
+  );
+}
+
+export async function deleteDraft(env: Env, userId: string, id: number): Promise<boolean> {
+  const res = await env.DB.prepare('DELETE FROM drafts WHERE id = ? AND user_id = ?').bind(id, userId).run();
+  return (res.meta.changes ?? 0) > 0;
+}
+
+/** 取某个槽位的草稿（编辑页 / 回复框预填用） */
+export async function getDraft(
+  env: Env,
+  userId: string,
+  kind: 'new' | 'reply' | 'edit',
+  topicId: number | null = null,
+  postId: number | null = null,
+): Promise<DraftRow | null> {
+  return first<DraftRow>(
+    env,
+    `SELECT * FROM drafts WHERE user_id = ? AND kind = ?
+       AND COALESCE(topic_id, 0) = COALESCE(?, 0) AND COALESCE(post_id, 0) = COALESCE(?, 0)`,
+    userId,
+    kind,
+    topicId,
+    postId,
+  );
+}
+
 /* ------------------------------------------------------------------ 用户 */
 
 export async function getUserByUsername(env: Env, username: string): Promise<User | null> {
