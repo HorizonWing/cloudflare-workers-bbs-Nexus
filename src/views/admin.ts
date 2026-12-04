@@ -508,7 +508,6 @@ export function adminSettings(ctx: Ctx, settings: Record<string, string>): strin
     </form>
     <section class="card form-card">
       <h2>${e(ctx.t('auth.linkTitle'))}</h2>
-      <p class="muted">${e(ctx.t('footer.powered'))}</p>
       <div class="account-list">
         <div class="account-row"><span class="oauth-mark" style="--c:#24292f">D1</span><div class="account-info"><strong>Cloudflare D1</strong><span>SQLite · edge</span></div></div>
         <div class="account-row"><span class="oauth-mark" style="--c:#f38020">CF</span><div class="account-info"><strong>Cloudflare Workers</strong><span>V8 isolate</span></div></div>

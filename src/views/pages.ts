@@ -556,7 +556,7 @@ export function authPage(
         ${form}
         ${alt}
       </div>
-      <p class="auth-foot">© ${new Date().getFullYear()} ${e(ctx.siteName)} · ${e(ctx.t('footer.powered'))}</p>
+      <p class="auth-foot">© ${new Date().getFullYear()} ${e(ctx.siteName)}</p>
     </div>`;
 
   return layout(ctx, { body, title, noindex: true, bodyClass: 'auth-body' });
