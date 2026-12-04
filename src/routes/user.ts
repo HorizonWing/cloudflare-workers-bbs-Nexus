@@ -15,6 +15,7 @@ import {
   markNotificationRead,
   notificationTypeCounts,
   NOTIFICATION_TYPES,
+  pruneReadNotifications,
   topicsMentioning,
   topicsRepliedBy,
   unfollowCategories,
@@ -246,6 +247,9 @@ get('/notifications', async (ctx) => {
     }),
     notificationTypeCounts(ctx.env, ctx.user.id),
   ]);
+
+  // 通知防膨胀：顺手清理超过保留期的已读通知，不阻塞本次渲染
+  ctx.exec.waitUntil(pruneReadNotifications(ctx.env, ctx.user.id).catch(() => undefined));
 
   return ctx.html(notificationsPage(ctx, { rows, unreadOnly, activeType, counts }));
 });

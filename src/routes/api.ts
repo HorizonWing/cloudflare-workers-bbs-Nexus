@@ -11,6 +11,29 @@ function wantsJson(ctx: { req: Request }): boolean {
 
 get('/api/health', (ctx) => ctx.json({ ok: true, ts: Date.now() }));
 
+/**
+ * @提及候选：按用户名 / 昵称前缀匹配，只返回公开字段。
+ * 不需要登录也能查（发帖页已在登录后才会出现，但留一个宽松边界不会有危害）。
+ */
+get('/api/users/suggest', async (ctx) => {
+  const q = (ctx.query.get('q') || '').trim().slice(0, 30);
+  if (!q) return ctx.json({ ok: true, users: [] });
+
+  const pattern = `${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  const rows = await ctx.env.DB.prepare(
+    `SELECT username, display_name, avatar_url, role
+       FROM users
+      WHERE status != 'banned'
+        AND (lower(username) LIKE lower(?) ESCAPE '\\' OR lower(display_name) LIKE lower(?) ESCAPE '\\')
+      ORDER BY username LIKE ? ESCAPE '\\' DESC, (topic_count * 3 + post_count) DESC, created_at ASC
+      LIMIT 8`,
+  )
+    .bind(pattern, pattern, pattern)
+    .all<{ username: string; display_name: string; avatar_url: string | null; role: string }>();
+
+  return ctx.json({ ok: true, users: rows.results ?? [] });
+});
+
 post('/api/like', async (ctx) => {
   if (!ctx.user) {
     return wantsJson(ctx) ? ctx.json({ ok: false, error: 'unauthorized' }, 401) : ctx.redirect('/login');

@@ -72,7 +72,10 @@
       else localStorage.setItem('cfbbs-theme', next);
     } catch (err) {}
     applyTheme(next);
-    toast(next === 'system' ? '跟随系统 / System' : next === 'light' ? '浅色模式' : '深色模式');
+    // 标签由服务端按当前语言渲染，避免英文界面弹出中文提示
+    var labels = (btn.getAttribute('data-theme-labels') || '').split('|');
+    var label = labels[{ system: 0, light: 1, dark: 2 }[next]] || next;
+    toast(label);
   });
 
   /* ---------------------------------------------------------------- mobile nav */
@@ -360,10 +363,16 @@
     e.preventDefault();
     var user = btn.getAttribute('data-quote-user');
     var postId = btn.getAttribute('data-quote-post');
-    replyBox.value = '> @' + user + ' \n\n' + replyBox.value;
+    var href = btn.getAttribute('data-quote-href') || '';
+    var floor = btn.getAttribute('data-quote-floor') || '';
+    // 带上楼层链接，读的人能直接跳回被引用的那一楼
+    var header = '> @' + user + (href ? ' ([#' + floor + '](' + href + '))' : '') + ' \n\n';
+    replyBox.value = header + replyBox.value;
     if (replyToInput) replyToInput.value = postId;
     if (quoteBar && quoteText) {
-      quoteText.textContent = '正在回复 @' + user;
+      quoteText.textContent = quoteText.getAttribute('data-tpl')
+        ? quoteText.getAttribute('data-tpl').replace('{user}', user)
+        : '正在回复 @' + user;
       quoteBar.removeAttribute('hidden');
     }
     replyBox.focus();
@@ -387,6 +396,183 @@
       }
     });
   }
+
+  /* ---------------------------------------------------------------- @mention autocomplete */
+
+  (function mentionAutocomplete() {
+    var pop = document.getElementById('mentionPop');
+    if (!pop) return;
+
+    // 补全只在能发内容的编辑框上启用：发帖、编辑、主题回复
+    var areas = [document.getElementById('content'), document.getElementById('editContent'), document.getElementById('replyContent')]
+      .filter(Boolean);
+    if (!areas.length) return;
+
+    var state = { el: null, start: -1, items: [], index: 0, timer: null, seq: 0 };
+
+    var close = function () {
+      pop.setAttribute('hidden', '');
+      pop.innerHTML = '';
+      state.items = [];
+      state.index = 0;
+      state.start = -1;
+    };
+
+    var place = function (el) {
+      // fixed 定位：用视口坐标，滚动 / 页面缩放都不会漂移。
+      // 下面空间不够时翻到输入框上方。
+      var rect = el.getBoundingClientRect();
+      var h = pop.offsetHeight || 220;
+      var below = rect.bottom + 4;
+      var above = rect.top - h - 4;
+      pop.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 330)) + 'px';
+      pop.style.top = (below + h < window.innerHeight || above < 8 ? below : above) + 'px';
+      pop.style.minWidth = Math.min(Math.max(rect.width, 200), 320) + 'px';
+    };
+
+    var render = function () {
+      if (!state.items.length) return close();
+      pop.innerHTML = state.items
+        .map(function (u, i) {
+          var name = u.display_name || u.username;
+          var initial = Array.from(name.trim())[0] || '?';
+          var av = u.avatar_url
+            ? '<img src="' + u.avatar_url.replace(/"/g, '&quot;') + '" alt="" width="22" height="22" loading="lazy" />'
+            : '<span class="mention-avatar-letter">' + initial.toUpperCase() + '</span>';
+          return (
+            '<button type="button" class="mention-option ' +
+            (i === state.index ? 'is-active' : '') +
+            '" role="option" data-i="' +
+            i +
+            '" aria-selected="' +
+            (i === state.index) +
+            '">' +
+            av +
+            '<span class="mention-name">' + escapeHtml(name) + '</span>' +
+            '<span class="mention-handle">@' + escapeHtml(u.username) + '</span>' +
+            '</button>'
+          );
+        })
+        .join('');
+      if (state.el) place(state.el);
+      pop.removeAttribute('hidden');
+    };
+
+    var escapeHtml = function (s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    };
+
+    /** 从光标往前找最近的 @，返回 {start, term}；不在提及上下文返回 null */
+    var contextAt = function (el) {
+      var pos = el.selectionStart;
+      if (pos == null) return null;
+      var before = el.value.slice(0, pos);
+      var m = before.match(/(^|[\s(（,，[>])@([\p{L}\p{N}_]{0,20})$/u);
+      if (!m) return null;
+      return { start: pos - m[2].length - 1, term: m[2] };
+    };
+
+    var insert = function (username) {
+      var el = state.el;
+      if (!el || state.start < 0) return;
+      var pos = el.selectionStart;
+      var before = el.value.slice(0, state.start);
+      var after = el.value.slice(pos);
+      var text = '@' + username + ' ';
+      el.value = before + text + after;
+      var caret = before.length + text.length;
+      el.setSelectionRange(caret, caret);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      close();
+      el.focus();
+    };
+
+    var query = function (el, term) {
+      var seq = ++state.seq;
+      fetch('/api/users/suggest?q=' + encodeURIComponent(term), {
+        credentials: 'same-origin',
+        headers: { accept: 'application/json' },
+      })
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (data) {
+          // 迟到的响应不能覆盖更新的输入
+          if (seq !== state.seq) return;
+          if (!data.ok || !data.users || !data.users.length) return close();
+          state.items = data.users;
+          state.index = 0;
+          render();
+        })
+        .catch(function () {});
+    };
+
+    var onInput = function (el) {
+      var ctx = contextAt(el);
+      if (!ctx) return close();
+      state.el = el;
+      state.start = ctx.start;
+      if (state.timer) clearTimeout(state.timer);
+      // 刚打出 @ 时不发请求，等有字符再查，减少无谓调用
+      if (!ctx.term) {
+        pop.setAttribute('hidden', '');
+        return;
+      }
+      state.timer = setTimeout(function () {
+        query(el, ctx.term);
+      }, 120);
+    };
+
+    var onKey = function (e) {
+      if (pop.hasAttribute('hidden') || !state.items.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        var n = state.items.length;
+        state.index = (state.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+        render();
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        insert(state.items[state.index].username);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    };
+
+    areas.forEach(function (el) {
+      el.addEventListener('input', function () {
+        onInput(el);
+      });
+      el.addEventListener('keydown', onKey);
+      el.addEventListener('blur', function () {
+        // 点候选项时先触发 blur，延迟关闭让 click 先落地
+        setTimeout(close, 150);
+      });
+      el.addEventListener('scroll', function () {
+        if (!pop.hasAttribute('hidden')) place(el);
+      });
+    });
+
+    // fixed 定位是相对视口的：页面滚动或窗口变化时要重新贴住输入框
+    var reposition = function () {
+      if (!pop.hasAttribute('hidden') && state.el) place(state.el);
+    };
+    window.addEventListener('scroll', reposition, { passive: true });
+    window.addEventListener('resize', reposition);
+
+    pop.addEventListener('mousedown', function (e) {
+      // 阻止输入框失焦，否则点击还没生效弹出层就关了
+      e.preventDefault();
+    });
+    pop.addEventListener('click', function (e) {
+      var btn = e.target.closest('.mention-option');
+      if (!btn) return;
+      var item = state.items[Number(btn.getAttribute('data-i'))];
+      if (item) insert(item.username);
+    });
+  })();
 
   /* ---------------------------------------------------------------- markdown toolbar */
 

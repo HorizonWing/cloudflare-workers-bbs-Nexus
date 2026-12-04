@@ -849,6 +849,23 @@ export async function markAllNotificationsRead(env: Env, userId: string): Promis
     .run();
 }
 
+/** 已读通知保留天数：超过这个时间的已读通知在用户下次访问时清掉 */
+export const NOTIFICATION_RETENTION_DAYS = 30;
+
+/**
+ * 通知防膨胀：清理超过保留期的「已读」通知。
+ *
+ * 只删已读的，未读无论多旧都保留——被忽略的未读恰恰是需要被看见的。
+ * 放在通知页访问时按用户执行，一次 DELETE 带索引，不会成为热点。
+ */
+export async function pruneReadNotifications(env: Env, userId: string): Promise<number> {
+  const cutoff = Date.now() - NOTIFICATION_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  const res = await env.DB.prepare('DELETE FROM notifications WHERE user_id = ? AND is_read = 1 AND created_at < ?')
+    .bind(userId, cutoff)
+    .run();
+  return res.meta.changes ?? 0;
+}
+
 export async function unreadNotifications(env: Env, userId: string): Promise<number> {
   const row = await first<{ n: number }>(
     env,

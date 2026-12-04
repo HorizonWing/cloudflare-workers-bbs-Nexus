@@ -762,6 +762,8 @@ h2.side-head {
   resize: vertical;
   min-height: 110px;
   line-height: 1.65;
+  /* 引用楼层会带一条较长的站内链接，不加这条会撑出横向滚动条 */
+  overflow-wrap: anywhere;
 }
 .input:focus,
 .select:focus,
@@ -4195,4 +4197,69 @@ html.lightbox-open body {
   .followed-cat-count {
     display: none;
   }
+}
+
+/* ------------------------------------------------------------------ @提及候选 */
+.mention-pop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  max-height: 260px;
+  overflow-y: auto;
+}
+.mention-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 0;
+  background: none;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 13.5px;
+  color: var(--text);
+  cursor: pointer;
+}
+.mention-option:hover,
+.mention-option.is-active {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+.mention-option img {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.mention-avatar-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.mention-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mention-handle {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
 }

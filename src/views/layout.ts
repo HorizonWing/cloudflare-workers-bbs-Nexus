@@ -54,7 +54,8 @@ export function header(ctx: Ctx, activeKey?: string): string {
       <input type="search" name="q" placeholder="${e(ctx.t('search.placeholder'))}" aria-label="${e(ctx.t('nav.search'))}" autocomplete="off" />
     </form>
     <div class="header-actions">
-      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="${e(ctx.t('nav.theme'))}" title="${e(ctx.t('nav.theme'))}">
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="${e(ctx.t('nav.theme'))}" title="${e(ctx.t('nav.theme'))}"
+        data-theme-labels="${e(ctx.t('theme.system'))}|${e(ctx.t('theme.light'))}|${e(ctx.t('theme.dark'))}">
         <span class="theme-icon theme-icon-light">${icon('sun', 18)}</span>
         <span class="theme-icon theme-icon-dark">${icon('moon', 18)}</span>
       </button>
@@ -156,7 +157,8 @@ export function footer(ctx: Ctx): string {
     <div class="footer-col">
       <h2>${e(ctx.t('footer.language'))}</h2>
       ${langSwitch(ctx)}
-      <button class="footer-link" type="button" data-theme-toggle>${icon('sun', 14)}${e(ctx.t('nav.theme'))}</button>
+      <button class="footer-link" type="button" data-theme-toggle
+        data-theme-labels="${e(ctx.t('theme.system'))}|${e(ctx.t('theme.light'))}|${e(ctx.t('theme.dark'))}">${icon('sun', 14)}${e(ctx.t('nav.theme'))}</button>
       <span class="footer-copy">© ${new Date().getFullYear()} ${e(ctx.siteName)}</span>
     </div>
   </div>

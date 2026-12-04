@@ -257,9 +257,10 @@ export function topicPage(
             }
           </div>
           <div class="composer-quote" id="quoteBar" hidden>
-            <span id="quoteText"></span>
+            <span id="quoteText" data-tpl="${e(ctx.t('topic.replyingTo'))}"></span>
             <button type="button" class="icon-btn icon-btn-sm" data-quote-clear>${icon('close', 14)}</button>
           </div>
+          <div class="mention-pop" id="mentionPop" hidden role="listbox" aria-label="${e(ctx.t('compose.mentionHint'))}"></div>
           <textarea class="textarea" name="content" id="replyContent" rows="5" placeholder="${e(
             ctx.t('topic.replyPlaceholder'),
           )}" required minlength="2" maxlength="20000"></textarea>
@@ -352,7 +353,8 @@ export function postCard(ctx: Ctx, post: PostRow, topic: TopicRow, floor: number
         ${likeForm}
         ${
           ctx.user
-            ? `<button class="btn-text" type="button" data-quote-post="${post.id}" data-quote-user="${e(post.author_username)}">${icon(
+            ? `<button class="btn-text" type="button" data-quote-post="${post.id}" data-quote-user="${e(post.author_username)}"
+                data-quote-href="/t/${topic.id}#p${post.id}" data-quote-floor="${floor}">${icon(
                 'reply',
                 15,
               )}${e(ctx.t('topic.reply'))}</button>`
@@ -455,6 +457,7 @@ export function composePage(
           ctx.t('compose.contentPlaceholder'),
         )}">${e(draft?.content || '')}</textarea>
         <div class="md preview-box" id="previewBox" hidden></div>
+        <div class="mention-pop" id="mentionPop" hidden role="listbox" aria-label="${e(ctx.t('compose.mentionHint'))}"></div>
         <div class="composer-foot">
           <span class="hint">${icon('code', 13)}${e(ctx.t('compose.markdownTip'))}</span>
           <span class="char-count" data-counter-for="content">0 / 20000</span>
@@ -534,6 +537,7 @@ export function editPage(
         <textarea class="textarea" id="editContent" name="content" data-preview-area rows="12" required
           ${isOp ? 'minlength="10"' : 'minlength="2"'} maxlength="20000">${e(content)}</textarea>
         <div class="md preview-box" id="previewBox" hidden></div>
+        <div class="mention-pop" id="mentionPop" hidden role="listbox" aria-label="${e(ctx.t('compose.mentionHint'))}"></div>
         <div class="composer-foot">
           <span class="hint">${icon('code', 13)}${e(ctx.t('compose.markdownTip'))}</span>
           <span class="char-count" data-counter-for="editContent">0 / 20000</span>
