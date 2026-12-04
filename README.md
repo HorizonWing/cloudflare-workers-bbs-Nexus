@@ -58,7 +58,8 @@ npm run dev                            # http://localhost:8787
 - **用户禁言**：管理员可禁言 1 小时 ~ 30 天，禁言期间无法发帖、回复、发私信，到期自动恢复
 - 搜索、用户主页、个人设置、密码修改、账号绑定
 - 管理后台：概览指标、用户管理（角色/封禁/禁言）、**帖子管理（主题+回复，硬删除）**、板块 CRUD、举报队列、**审计日志**、站点设置（站名 / 公告 / 关闭注册）
-- RSS、sitemap.xml、robots.txt、OG 标签、canonical
+- RSS / Atom（含全文 `content`）、分板块与分标签订阅、sitemap.xml、robots.txt、canonical
+- SEO：主题页 `DiscussionForumPosting` JSON-LD（标题/作者/时间/正文/回复评论，全部取自真实数据）、`og:type=article` 完整社交卡片（含首张站内图片）、板块与标签页独立 TDK
 - 亮色 / 暗色 / 跟随系统，响应式（移动端底部导航化）
 
 **安全**
