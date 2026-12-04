@@ -2,8 +2,10 @@ import { get, post } from '../router';
 import {
   createPost,
   createTopic,
+  editPost,
   getCategoryBySlug,
   getCategories,
+  getPostForEdit,
   getPosts,
   getTopic,
   getTopicRow,
@@ -14,7 +16,7 @@ import {
 } from '../lib/db';
 import { isMuted } from '../lib/db';
 import { buildSidebar } from '../views/layout';
-import { composePage, errorPage, topicPage } from '../views/pages';
+import { composePage, editPage, errorPage, topicPage } from '../views/pages';
 import { parseIntParam } from '../lib/utils';
 import { isStaff } from '../lib/auth';
 import { needsEmailVerification } from '../lib/emailverify';
@@ -185,6 +187,61 @@ post('/t/:id/reply', async (ctx) => {
   const total = topic.reply_count + 2;
   const lastPage = Math.ceil(total / POSTS_PER_PAGE);
   return ctx.redirect(`/t/${id}?page=${lastPage}#p${postId}`, 'topic.replySuccess');
+});
+
+/* ------------------------------------------------------------------ 编辑 */
+
+/** 楼层所在分页（与 topicPage 的 POSTS_PER_PAGE 一致） */
+function pageOfPosition(position: number): number {
+  return Math.max(1, Math.ceil(position / POSTS_PER_PAGE));
+}
+
+get('/post/:id/edit', async (ctx) => {
+  const postId = parseIntParam(ctx.params.id, 0);
+  const post = postId ? await getPostForEdit(ctx.env, postId) : null;
+  if (!post) return ctx.html(errorPage(ctx, 404), 404);
+
+  if (!ctx.user) return ctx.redirect(`/login?next=/post/${postId}/edit`);
+  if (ctx.user.id !== post.author_id) return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
+
+  return ctx.html(editPage(ctx, post), 200, { headers: { 'cache-control': 'no-store' } });
+});
+
+post('/post/:id/edit', async (ctx) => {
+  const postId = parseIntParam(ctx.params.id, 0);
+  const post = postId ? await getPostForEdit(ctx.env, postId) : null;
+  if (!post) return ctx.html(errorPage(ctx, 404), 404);
+
+  if (!ctx.user) return ctx.redirect(`/login?next=/post/${postId}/edit`);
+  if (ctx.user.id !== post.author_id) return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
+  if (ctx.user.status !== 'active') return ctx.html(errorPage(ctx, 403, ctx.t('auth.banned')), 403);
+  if (isMuted(ctx.user)) return ctx.redirect(`/t/${post.topic_id}`, 'user.muted', 'error');
+
+  const content = String(ctx.form?.get('content') || '').trim().slice(0, 20000);
+  const isOp = post.position === 1;
+  const rawTitle = isOp ? String(ctx.form?.get('title') || '').trim() : '';
+  const rawTags = isOp ? String(ctx.form?.get('tags') || '').trim() : '';
+  const back = (msg: string) => {
+    ctx.flash = { type: 'error', text: msg };
+    return ctx.html(editPage(ctx, post, { content, title: rawTitle, tags: rawTags }), 400);
+  };
+
+  if (isOp ? content.length < 10 : content.length < 2) return back(ctx.t('compose.errorContent'));
+
+  let title: string | undefined;
+  let tags: string[] | undefined;
+  if (isOp) {
+    if (rawTitle.length < 4 || rawTitle.length > 120) return back(ctx.t('compose.errorTitle'));
+    title = rawTitle;
+    tags = rawTags
+      .split(/[,，\s]+/)
+      .map((t) => t.replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, 20))
+      .filter(Boolean)
+      .slice(0, 5);
+  }
+
+  const result = await editPost(ctx.env, { postId, content, title, tags });
+  return ctx.redirect(`/t/${result.topicId}?page=${pageOfPosition(result.position)}#p${postId}`, 'topic.editSuccess');
 });
 
 /* ------------------------------------------------------------------ 版务 */

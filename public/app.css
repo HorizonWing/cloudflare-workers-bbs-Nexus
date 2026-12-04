@@ -2041,6 +2041,66 @@ h2.side-head {
   border-radius: 10px;
   border: 1px solid var(--border);
   margin: 6px 0;
+  cursor: zoom-in;
+}
+
+/* 图片全屏查看（原生 <dialog>，见 app.js） */
+.preview-box img {
+  cursor: zoom-in;
+}
+.lightbox {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(18, 17, 16, 0.97);
+  display: none;
+  place-items: center;
+  z-index: 200;
+  overflow: hidden;
+}
+.lightbox[open] {
+  display: grid;
+}
+.lightbox::backdrop {
+  background: rgba(18, 17, 16, 0.97);
+}
+/* 打开时锁住背景滚动，避免滚轮把正文拖到遮罩下面 */
+html.lightbox-open,
+html.lightbox-open body {
+  overflow: hidden;
+}
+.lightbox-img {
+  max-width: min(94vw, 1600px);
+  max-height: 88vh;
+  width: auto;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  cursor: zoom-out;
+}
+.lightbox-close {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.26);
 }
 .md .inline-code {
   font-family: var(--mono);
@@ -2589,6 +2649,16 @@ h2.side-head {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
+}
+.notif-count {
+  margin-left: auto;
+  align-self: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary-text);
+  background: var(--primary-soft);
+  border-radius: 999px;
+  padding: 3px 10px;
 }
 .notif-item {
   display: flex;

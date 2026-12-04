@@ -3,7 +3,10 @@ import {
   bookmarkedTopics,
   getUserByUsername,
   likesReceived,
+  listNotifications,
   listTopics,
+  markAllNotificationsRead,
+  markNotificationRead,
   topicsMentioning,
   topicsRepliedBy,
 } from '../lib/db';
@@ -11,6 +14,9 @@ import { bookmarksPage, errorPage, notificationsPage, profilePage, settingsPage 
 import { createSessionCookie, hashPassword, isValidEmail, passwordIterations, verifyPassword } from '../lib/auth';
 import { issueVerification } from '../lib/emailverify';
 import type { User } from '../lib/types';
+
+/** 与 topic.ts 的 POSTS_PER_PAGE 保持一致：用于把楼层位置换算成跳转分页 */
+const POSTS_PER_PAGE = 15;
 
 function safeUrl(raw: string): string | null {
   const value = raw.trim();
@@ -177,28 +183,45 @@ post('/settings/disconnect', async (ctx) => {
 
 get('/notifications', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login?next=/notifications');
-  const rows = await ctx.env.DB.prepare(
-    `SELECT n.id, n.type, n.topic_id, n.created_at, n.is_read,
-            u.display_name AS actor_name, u.username AS actor_username, u.avatar_url AS actor_avatar,
-            t.title AS topic_title
-     FROM notifications n
-     LEFT JOIN users u ON u.id = n.actor_id
-     LEFT JOIN topics t ON t.id = n.topic_id
-     WHERE n.user_id = ?
-     ORDER BY n.created_at DESC LIMIT 60`,
-  )
-    .bind(ctx.user.id)
-    .all<any>();
+  const unreadOnly = ctx.query.get('filter') === 'unread';
+  const rows = await listNotifications(ctx.env, ctx.user.id, { unreadOnly, limit: 60 });
 
-  return ctx.html(notificationsPage(ctx, rows.results ?? []));
+  return ctx.html(notificationsPage(ctx, { rows, unreadOnly }));
+});
+
+/** 点开单条通知：标记已读后跳到具体楼层（含分页与锚点） */
+get('/notifications/:id', async (ctx) => {
+  if (!ctx.user) return ctx.redirect(`/login?next=/notifications/${ctx.params.id}`);
+
+  const id = Number.parseInt(ctx.params.id, 10);
+  if (!Number.isFinite(id) || id <= 0) return ctx.redirect('/notifications');
+
+  const row = await ctx.env.DB.prepare(
+    `SELECT n.id, n.topic_id, n.post_id, t.is_deleted AS topic_deleted, p.position AS post_position
+     FROM notifications n
+     LEFT JOIN topics t ON t.id = n.topic_id
+     LEFT JOIN posts p ON p.id = n.post_id
+     WHERE n.id = ? AND n.user_id = ?`,
+  )
+    .bind(id, ctx.user.id)
+    .first<{ id: number; topic_id: number | null; post_id: number | null; topic_deleted: number | null; post_position: number | null }>();
+
+  if (!row) return ctx.redirect('/notifications', 'error.notFoundShort', 'error');
+
+  await markNotificationRead(ctx.env, ctx.user.id, id);
+
+  if (!row.topic_id || row.topic_deleted) return ctx.redirect('/notifications');
+  if (!row.post_id || !row.post_position) return ctx.redirect(`/t/${row.topic_id}`);
+
+  const page = Math.max(1, Math.ceil(row.post_position / POSTS_PER_PAGE));
+  return ctx.redirect(`/t/${row.topic_id}?page=${page}#p${row.post_id}`);
 });
 
 post('/notifications/read', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login');
-  await ctx.env.DB.prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0')
-    .bind(ctx.user.id)
-    .run();
-  return ctx.redirect('/notifications');
+  await markAllNotificationsRead(ctx.env, ctx.user.id);
+  const back = ctx.query.get('filter') === 'unread' ? '/notifications?filter=unread' : '/notifications';
+  return ctx.redirect(back);
 });
 
 /* ------------------------------------------------------------------ 收藏 */

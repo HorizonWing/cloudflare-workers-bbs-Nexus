@@ -428,6 +428,64 @@ export async function onlineUsers(env: Env, limit = 6): Promise<User[]> {
   );
 }
 
+/* ------------------------------------------------------------------ 通知 */
+
+export interface NotificationRow {
+  id: number;
+  type: string;
+  topic_id: number | null;
+  post_id: number | null;
+  created_at: number;
+  is_read: number;
+  actor_name: string | null;
+  actor_username: string | null;
+  actor_avatar: string | null;
+  /** 主题标题；主题已被删除时为 NULL */
+  topic_title: string | null;
+  /** 命中楼层在主题里的位置（1 = 首楼），用于算出跳转分页 */
+  post_position: number | null;
+  /** 命中的楼层 id，用于 #p{id} 锚点 */
+  anchor_post_id: number | null;
+}
+
+/** 通知列表：支持只看未读；楼层位置用于直接跳到具体某一楼 */
+export async function listNotifications(
+  env: Env,
+  userId: string,
+  opts: { unreadOnly?: boolean; limit?: number } = {},
+): Promise<NotificationRow[]> {
+  const limit = Math.min(Math.max(opts.limit ?? 60, 1), 200);
+  const unreadClause = opts.unreadOnly ? 'AND n.is_read = 0' : '';
+  return all<NotificationRow>(
+    env,
+    `SELECT n.id, n.type, n.topic_id, n.post_id, n.created_at, n.is_read,
+            u.display_name AS actor_name, u.username AS actor_username, u.avatar_url AS actor_avatar,
+            t.title AS topic_title,
+            ap.position AS post_position, ap.id AS anchor_post_id
+     FROM notifications n
+     LEFT JOIN users u ON u.id = n.actor_id
+     LEFT JOIN topics t ON t.id = n.topic_id AND t.is_deleted = 0
+     LEFT JOIN posts ap ON ap.id = n.post_id AND ap.is_deleted = 0
+     WHERE n.user_id = ? ${unreadClause}
+     ORDER BY n.created_at DESC LIMIT ?`,
+    userId,
+    limit,
+  );
+}
+
+/** 单条通知标记已读（点开即读，不用等「全部已读」） */
+export async function markNotificationRead(env: Env, userId: string, id: number): Promise<void> {
+  await env.DB.prepare('UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ? AND is_read = 0')
+    .bind(id, userId)
+    .run();
+}
+
+export async function markAllNotificationsRead(env: Env, userId: string): Promise<void> {
+  await env.DB.prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0')
+    .bind(userId)
+    .run();
+}
+
 export async function unreadNotifications(env: Env, userId: string): Promise<number> {
   const row = await first<{ n: number }>(
     env,
@@ -646,6 +704,83 @@ export async function topicsMentioning(env: Env, username: string, userId: strin
     pattern,
     limit,
   );
+}
+
+/* ------------------------------------------------------------------ 编辑 */
+
+export interface EditablePost {
+  id: number;
+  topic_id: number;
+  author_id: string;
+  content: string;
+  position: number;
+  topic_title: string;
+  topic_tags: string | null;
+  topic_locked: number;
+  author_username: string;
+  author_name: string;
+  author_avatar: string | null;
+}
+
+/** 单条回复（含主题与作者信息），用于编辑页与权限判断 */
+export async function getPostForEdit(env: Env, postId: number): Promise<EditablePost | null> {
+  return first<EditablePost>(
+    env,
+    `SELECT p.id, p.topic_id, p.author_id, p.content, p.position,
+            t.title AS topic_title, t.tags AS topic_tags, t.is_locked AS topic_locked,
+            u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar
+     FROM posts p
+     JOIN topics t ON t.id = p.topic_id
+     JOIN users u ON u.id = p.author_id
+     WHERE p.id = ? AND p.is_deleted = 0 AND t.is_deleted = 0`,
+    postId,
+  );
+}
+
+/**
+ * 用户编辑自己的回复 / 主题首楼。
+ * 主题首楼（position = 1）同步更新标题、标签与摘要；回复只改正文。
+ * 返回更新后的楼内位置，用于跳回原楼层。
+ */
+export async function editPost(
+  env: Env,
+  input: {
+    postId: number;
+    content: string;
+    /** 仅主题首楼使用：同步更新标题与标签 */
+    title?: string;
+    tags?: string[];
+  },
+): Promise<{ topicId: number; position: number; isOp: boolean }> {
+  const now = Date.now();
+  const html = renderMarkdown(input.content);
+  const post = await first<{ id: number; topic_id: number; position: number }>(
+    env,
+    'SELECT id, topic_id, position FROM posts WHERE id = ? AND is_deleted = 0',
+    input.postId,
+  );
+  if (!post) throw new Error('post_not_found');
+
+  const isOp = post.position === 1;
+  const stmts = [
+    env.DB.prepare('UPDATE posts SET content = ?, content_html = ?, edited_at = ? WHERE id = ?').bind(
+      input.content,
+      html,
+      now,
+      input.postId,
+    ),
+  ];
+
+  if (isOp && input.title) {
+    stmts.push(
+      env.DB.prepare(
+        'UPDATE topics SET title = ?, slug = ?, excerpt = ?, tags = ?, updated_at = ? WHERE id = ?',
+      ).bind(input.title, slugify(input.title), excerptOf(input.content), (input.tags || []).join(','), now, post.topic_id),
+    );
+  }
+
+  await env.DB.batch(stmts);
+  return { topicId: post.topic_id, position: post.position, isOp };
 }
 
 /* ------------------------------------------------------------------ 标签 */

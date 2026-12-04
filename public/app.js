@@ -434,12 +434,12 @@
     });
   });
 
-  // 实时预览
+  // 实时预览（/new 用 #content，编辑页用 textarea[data-preview-area]）
   var previewBtn = document.querySelector('[data-preview-toggle]');
   if (previewBtn) {
     previewBtn.addEventListener('click', function () {
-      var area = document.getElementById('content');
-      var box = document.getElementById('previewBox');
+      var area = document.querySelector('form textarea[data-preview-area]') || document.getElementById('content');
+      var box = area && area.form ? area.form.querySelector('.preview-box') : document.getElementById('previewBox');
       if (!area || !box) return;
       if (!box.hasAttribute('hidden')) {
         box.setAttribute('hidden', '');
@@ -476,6 +476,14 @@
   var replyBox = document.getElementById('replyContent');
   var topicMatch = location.pathname.match(/^\/t\/(\d+)/);
   if (replyBox && topicMatch) draftTargets.push([replyBox, 'cfbbs-draft:reply:' + topicMatch[1]]);
+  // 编辑页：按帖子 id 存草稿，避免误关页面丢掉改动
+  var editContent = document.getElementById('editContent');
+  var editMatch = location.pathname.match(/^\/post\/(\d+)\/edit/);
+  if (editContent && editMatch) {
+    draftTargets.push([editContent, 'cfbbs-draft:edit:' + editMatch[1]]);
+    var editTitle = document.getElementById('editTitle');
+    if (editTitle) draftTargets.push([editTitle, 'cfbbs-draft:edit-title:' + editMatch[1]]);
+  }
   document.querySelectorAll('.dm-compose textarea[name="body"]').forEach(function (el) {
     draftTargets.push([el, 'cfbbs-draft:dm:' + location.pathname]);
   });
@@ -487,7 +495,8 @@
 
     try {
       var saved = localStorage.getItem(key);
-      if (saved && !el.value) {
+      // 新建/回复框默认是空的；编辑页预填了原文，只有草稿与原文不同时才覆盖
+      if (saved && saved !== el.value) {
         el.value = saved;
         el.dispatchEvent(new Event('input', { bubbles: false }));
       }
@@ -522,5 +531,58 @@
     };
     el.addEventListener('input', resize);
     resize();
+  });
+
+  /* ---------------------------------------------------------------- 图片放大 */
+
+  // 帖子正文里的图片（截图、示意图）点击后全屏查看。
+  // 原生 <dialog> 提供焦点陷阱与 Esc 关闭，不依赖任何库。
+  var lightbox = null;
+
+  function buildLightbox() {
+    var dlg = document.createElement('dialog');
+    dlg.className = 'lightbox';
+    dlg.setAttribute('aria-label', 'Image preview');
+    dlg.innerHTML =
+      '<button class="lightbox-close" type="button" aria-label="Close">&times;</button>' +
+      '<img class="lightbox-img" alt="" />';
+    document.body.appendChild(dlg);
+
+    // 点击遮罩（图片以外的区域）关闭
+    dlg.addEventListener('click', function (e) {
+      if (e.target === dlg) dlg.close();
+    });
+    dlg.querySelector('.lightbox-close').addEventListener('click', function () {
+      dlg.close();
+    });
+    // 打开时锁住背景滚动；关闭后解锁并把焦点还给来源图片
+    dlg.addEventListener('close', function () {
+      document.documentElement.classList.remove('lightbox-open');
+      var back = dlg.getAttribute('data-from');
+      dlg.removeAttribute('open');
+      if (back) {
+        var el = document.getElementById(back);
+        if (el) el.focus();
+      }
+    });
+    return dlg;
+  }
+
+  document.addEventListener('click', function (e) {
+    var img = e.target.closest('.md img, .preview-box img');
+    if (!img) return;
+    // 需要一个稳定的 id 才能在关闭后把焦点还回来
+    if (!img.id) {
+      img.id = 'lbimg' + Math.random().toString(36).slice(2, 9);
+      img.setAttribute('tabindex', '-1');
+    }
+    if (!lightbox) lightbox = buildLightbox();
+    var big = lightbox.querySelector('.lightbox-img');
+    big.src = img.getAttribute('src') || '';
+    big.alt = img.getAttribute('alt') || '';
+    lightbox.setAttribute('data-from', img.id);
+    document.documentElement.classList.add('lightbox-open');
+    if (typeof lightbox.showModal === 'function') lightbox.showModal();
+    else lightbox.setAttribute('open', '');
   });
 })();

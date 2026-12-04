@@ -1,5 +1,6 @@
 import type { Ctx, PostRow, TopicRow } from '../types';
 import type { Category, Topic, User } from '../lib/types';
+import type { EditablePost, NotificationRow } from '../lib/db';
 import { categoryDesc, categoryName, formatDate, formatDateTime, formatRelative } from '../lib/i18n';
 import { escapeHtml as e } from '../lib/utils';
 import { avatar, catChip, csrfField, emptyState, icon, pagination, roleBadge, topicRow } from './ui';
@@ -306,7 +307,7 @@ export function postCard(ctx: Ctx, post: PostRow, topic: TopicRow, floor: number
         <span class="post-time" title="${e(formatDateTime(post.created_at, ctx.locale))}">${e(
           formatRelative(post.created_at, ctx.locale, ctx.t),
         )}</span>
-        ${post.edited_at ? `<span class="post-edited">· ${e(ctx.t('topic.edited'))}</span>` : ''}
+        ${post.edited_at ? `<span class="post-edited" title="${e(formatDateTime(post.edited_at, ctx.locale))}">· ${e(ctx.t('topic.edited'))}</span>` : ''}
         ${post.reply_to_username ? `<span class="post-replyto">${icon('reply', 12)}${e(ctx.t('topic.replyTo'))} @${e(post.reply_to_username)}</span>` : ''}
         <a class="post-anchor" href="/t/${topic.id}#p${post.id}" aria-label="permalink">#${post.id}</a>
       </div>
@@ -342,6 +343,11 @@ export function postCard(ctx: Ctx, post: PostRow, topic: TopicRow, floor: number
                   <button class="btn btn-primary btn-xs" type="submit">${e(ctx.t('report.submit'))}</button>
                 </form>
               </details>`
+            : ''
+        }
+        ${
+          ctx.user?.id === post.author_id
+            ? `<a class="btn-text" href="/post/${post.id}/edit">${icon('edit', 15)}${e(ctx.t('edit.action'))}</a>`
             : ''
         }
         ${
@@ -404,7 +410,7 @@ export function composePage(ctx: Ctx, categories: Category[], presetCategory?: s
             <button type="button" class="tool-btn" data-preview-toggle title="${e(ctx.t('compose.preview'))}">${icon('eye', 15)}</button>
           </div>
         </div>
-        <textarea class="textarea" id="content" name="content" rows="12" required minlength="10" maxlength="20000" placeholder="${e(
+        <textarea class="textarea" id="content" name="content" data-preview-area rows="12" required minlength="10" maxlength="20000" placeholder="${e(
           ctx.t('compose.contentPlaceholder'),
         )}"></textarea>
         <div class="md preview-box" id="previewBox" hidden></div>
@@ -426,6 +432,82 @@ export function composePage(ctx: Ctx, categories: Category[], presetCategory?: s
   </div>`;
 
   return layout(ctx, { body, title: ctx.t('compose.title'), noindex: true });
+}
+
+/* ------------------------------------------------------------------ 编辑 */
+
+export function editPage(
+  ctx: Ctx,
+  post: EditablePost,
+  draft?: { content?: string; title?: string; tags?: string },
+): string {
+  const isOp = post.position === 1;
+  const content = draft?.content ?? post.content;
+  const title = draft?.title ?? post.topic_title;
+  const tags = draft?.tags ?? post.topic_tags ?? '';
+  const backHref = `/t/${post.topic_id}#p${post.id}`;
+
+  const tools = `<div class="composer-tools">
+      ${
+        imgbedEnabled(ctx.env)
+          ? `<button type="button" class="tool-btn" data-image-upload title="${e(ctx.t('compose.image'))}" aria-label="${e(
+              ctx.t('compose.image'),
+            )}">${icon('image', 15)}</button>`
+          : ''
+      }
+      <button type="button" class="tool-btn" data-markdown="bold" title="Bold">${icon('bold', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="code" title="Code">${icon('code', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="quote" title="Quote">${icon('quote', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="list" title="List">${icon('listIcon', 15)}</button>
+      <button type="button" class="tool-btn" data-preview-toggle title="${e(ctx.t('compose.preview'))}">${icon('eye', 15)}</button>
+    </div>`;
+
+  const body = `<div class="compose-wrap">
+    <div class="compose-head">
+      <h1>${e(ctx.t('edit.title'))}</h1>
+      <p>${e(isOp ? ctx.t('edit.subtitleOp') : ctx.t('edit.subtitle'))}</p>
+    </div>
+    <form class="compose-form card" method="post" action="/post/${post.id}/edit">
+      ${csrfField(ctx)}
+      ${
+        isOp
+          ? `<div class="field">
+              <label class="label" for="editTitle">${e(ctx.t('compose.titleLabel'))}</label>
+              <input class="input" id="editTitle" name="title" type="text" required minlength="4" maxlength="120"
+                value="${e(title)}" />
+            </div>`
+          : ''
+      }
+      <div class="field">
+        <div class="label-row">
+          <label class="label" for="editContent">${e(ctx.t('compose.contentLabel'))}</label>
+          ${tools}
+        </div>
+        <textarea class="textarea" id="editContent" name="content" data-preview-area rows="12" required
+          ${isOp ? 'minlength="10"' : 'minlength="2"'} maxlength="20000">${e(content)}</textarea>
+        <div class="md preview-box" id="previewBox" hidden></div>
+        <div class="composer-foot">
+          <span class="hint">${icon('code', 13)}${e(ctx.t('compose.markdownTip'))}</span>
+          <span class="char-count" data-counter-for="editContent">0 / 20000</span>
+        </div>
+      </div>
+      ${
+        isOp
+          ? `<div class="field">
+              <label class="label" for="editTags">${e(ctx.t('compose.tags'))}</label>
+              <input class="input" id="editTags" name="tags" type="text" maxlength="80" value="${e(tags)}" />
+              <span class="hint">${e(ctx.t('compose.tagsHint'))}</span>
+            </div>`
+          : ''
+      }
+      <div class="compose-actions">
+        <a class="btn btn-ghost" href="${e(backHref)}">${e(ctx.t('action.cancel'))}</a>
+        <button class="btn btn-primary" type="submit">${icon('check', 16)}${e(ctx.t('edit.save'))}</button>
+      </div>
+    </form>
+  </div>`;
+
+  return layout(ctx, { body, title: ctx.t('edit.title'), noindex: true });
 }
 
 /* ------------------------------------------------------------------ 认证 */
@@ -732,33 +814,50 @@ export function settingsPage(
 
 export function notificationsPage(
   ctx: Ctx,
-  rows: { id: number; type: string; topic_id: number | null; created_at: number; is_read: number; actor_name: string | null; actor_username: string | null; actor_avatar: string | null; topic_title: string | null }[],
+  data: {
+    rows: NotificationRow[];
+    unreadOnly?: boolean;
+  },
 ): string {
+  const { rows, unreadOnly = false } = data;
+  const hasUnread = rows.some((r) => !r.is_read);
+  const filterHref = (unread: boolean) => (unread ? '/notifications?filter=unread' : '/notifications');
+  const markAllAction = unreadOnly ? '/notifications/read?filter=unread' : '/notifications/read';
+
   const body = `<div class="page-head page-head-row">
       <div><h1>${e(ctx.t('user.notifications'))}</h1><p>${e(ctx.t('notif.emptyDesc'))}</p></div>
       ${
-        rows.some((r) => !r.is_read)
-          ? `<form method="post" action="/notifications/read">${csrfField(ctx)}<button class="btn btn-outline btn-sm" type="submit">${e(
+        hasUnread
+          ? `<form method="post" action="${markAllAction}">${csrfField(ctx)}<button class="btn btn-outline btn-sm" type="submit">${e(
               ctx.t('notif.markAll'),
             )}</button></form>`
           : ''
       }
     </div>
+    <div class="feed-head">
+      <div class="tabs">
+        <a class="tab ${unreadOnly ? '' : 'is-active'}" href="${filterHref(false)}">${e(ctx.t('notif.filterAll'))}</a>
+        <a class="tab ${unreadOnly ? 'is-active' : ''}" href="${filterHref(true)}">${e(ctx.t('notif.filterUnread'))}</a>
+      </div>
+      ${ctx.unread > 0 ? `<span class="notif-count">${e(ctx.t('notif.new', { count: ctx.unread }))}</span>` : ''}
+    </div>
     <div class="notif-list">${
       rows.length
         ? rows
             .map(
-              (n) => `<a class="notif-item ${n.is_read ? '' : 'is-unread'}" href="${n.topic_id ? `/t/${n.topic_id}` : '/notifications'}">
-                ${avatar({ name: n.actor_name || '?', username: n.actor_username || '', url: n.actor_avatar, size: 36 })}
+              (n) => `<a class="notif-item ${n.is_read ? '' : 'is-unread'}" href="/notifications/${n.id}">
+                ${avatar({ name: n.actor_name || ctx.t('notif.systemActor'), username: n.actor_username || '', url: n.actor_avatar, size: 36 })}
                 <div class="notif-body">
-                  <div class="notif-text"><strong>${e(n.actor_name || ctx.t('notif.system'))}</strong> ${e(ctx.t('notif.' + n.type))}</div>
+                  <div class="notif-text"><strong>${e(n.actor_name || ctx.t('notif.systemActor'))}</strong> ${e(ctx.t('notif.' + n.type))}</div>
                   ${n.topic_title ? `<div class="notif-topic">${e(n.topic_title)}</div>` : ''}
                 </div>
                 <span class="notif-time">${e(formatRelative(n.created_at, ctx.locale, ctx.t))}</span>
               </a>`,
             )
             .join('')
-        : emptyState(ctx.t('notif.empty'), ctx.t('notif.emptyDesc'))
+        : unreadOnly
+          ? emptyState(ctx.t('notif.allRead'), ctx.t('notif.allReadDesc'))
+          : emptyState(ctx.t('notif.empty'), ctx.t('notif.emptyDesc'))
     }</div>`;
 
   return layout(ctx, { body, title: ctx.t('user.notifications') });
