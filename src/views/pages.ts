@@ -1,6 +1,6 @@
 import type { Ctx, PostRow, TopicRow } from '../types';
 import type { Category, Topic, User } from '../lib/types';
-import { categoryDesc, categoryName, formatDate, formatDateTime, formatRelative, siteTagline } from '../lib/i18n';
+import { categoryDesc, categoryName, formatDate, formatDateTime, formatRelative } from '../lib/i18n';
 import { escapeHtml as e } from '../lib/utils';
 import { avatar, catChip, csrfField, emptyState, icon, pagination, roleBadge, topicRow } from './ui';
 import { layout } from './layout';
@@ -21,7 +21,6 @@ export function homePage(
     page: number;
     totalPages: number;
     sort: string;
-    stats: { users: number; topics: number; posts: number; online: number };
     announcement?: string;
     sidebar: string;
   },
@@ -50,27 +49,6 @@ export function homePage(
         )}</span></div></div>`
       : ''
   }
-  <section class="hero">
-    <div class="hero-bg" aria-hidden="true"></div>
-    <div class="hero-content">
-      <span class="hero-eyebrow"><span class="live-dot"></span>${data.stats.online} ${e(ctx.t('home.stats.online'))} · ${data.stats.topics} ${e(
-        ctx.t('home.stats.topics'),
-      )}</span>
-      <h1>${e(ctx.t('home.welcome', { site: ctx.siteName }))}</h1>
-      <p>${e(siteTagline(ctx, 'home.joinDesc'))}</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="/new">${icon('plus', 16)}${e(ctx.t('home.newTopic'))}</a>
-        <a class="btn btn-outline" href="/categories">${e(ctx.t('home.heroCta'))}${icon('chevronRight', 16)}</a>
-      </div>
-      <div class="hero-stats">
-        <div><strong>${data.stats.topics}</strong><span>${e(ctx.t('home.stats.topics'))}</span></div>
-        <div><strong>${data.stats.posts}</strong><span>${e(ctx.t('home.stats.posts'))}</span></div>
-        <div><strong>${data.stats.users}</strong><span>${e(ctx.t('home.stats.members'))}</span></div>
-        <div><strong>${data.stats.online}</strong><span>${e(ctx.t('home.stats.online'))}</span></div>
-      </div>
-    </div>
-  </section>
-
   <div class="feed-head">
     <div class="tabs">
       ${tabs

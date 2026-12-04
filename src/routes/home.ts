@@ -35,7 +35,6 @@ get('/', async (ctx) => {
     page: feed.page,
     totalPages: feed.totalPages,
     sort,
-    stats: siteStats,
     announcement: ctx.settings.announcement || '',
     sidebar,
   });
