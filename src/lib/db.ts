@@ -1293,3 +1293,131 @@ export async function recordUpload(
 export async function getUpload(env: Env, key: string): Promise<UploadRow | null> {
   return first<UploadRow>(env, 'SELECT * FROM uploads WHERE key = ?', key);
 }
+
+/* ------------------------------------------------------------------ 表情反应 */
+
+/** 固定表情集合：顺序即前端展示顺序 */
+export const REACTIONS = ['👍', '❤️', '😂', '🎉', '👀'] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+export function isReaction(value: string): value is Reaction {
+  return (REACTIONS as readonly string[]).includes(value);
+}
+
+export interface ReactionSummary {
+  emoji: string;
+  count: number;
+  /** 当前用户是否选了这一个 */
+  mine: boolean;
+}
+
+/** 某楼层的反应汇总；viewerId 为空时 mine 恒为 false */
+export async function listReactions(
+  env: Env,
+  postIds: number[],
+  viewerId: string | null,
+): Promise<Map<number, ReactionSummary[]>> {
+  const out = new Map<number, ReactionSummary[]>();
+  if (!postIds.length) return out;
+
+  const placeholders = postIds.map(() => '?').join(',');
+  const rows = await all<{ target_id: number; emoji: string; count: number; mine: number }>(
+    env,
+    `SELECT target_id, emoji, COUNT(*) AS count,
+            SUM(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine
+       FROM reactions
+      WHERE target_type = 'post' AND target_id IN (${placeholders})
+      GROUP BY target_id, emoji`,
+    viewerId ?? '',
+    ...postIds,
+  );
+
+  for (const row of rows) {
+    const list = out.get(Number(row.target_id)) || [];
+    list.push({ emoji: row.emoji, count: Number(row.count), mine: Number(row.mine) > 0 });
+    out.set(Number(row.target_id), list);
+  }
+  // 固定顺序：没有反应的表情不占位（前端用「+」展开全部）
+  for (const [id, list] of out) {
+    list.sort((a, b) => REACTIONS.indexOf(a.emoji as Reaction) - REACTIONS.indexOf(b.emoji as Reaction));
+    out.set(id, list);
+  }
+  return out;
+}
+
+/**
+ * 切换反应：点同一个表情 = 取消；点另一个 = 换成那个（同一用户同一楼层只保留一个）。
+ * 不产生通知——反应是高频轻操作，逐条通知会淹掉真正的回复。
+ */
+export async function toggleReaction(
+  env: Env,
+  userId: string,
+  postId: number,
+  emoji: Reaction,
+): Promise<{ active: boolean; summary: ReactionSummary[] }> {
+  const existing = await first<{ emoji: string }>(
+    env,
+    `SELECT emoji FROM reactions WHERE user_id = ? AND target_type = 'post' AND target_id = ?`,
+    userId,
+    postId,
+  );
+
+  if (existing?.emoji === emoji) {
+    await env.DB.prepare(
+      `DELETE FROM reactions WHERE user_id = ? AND target_type = 'post' AND target_id = ? AND emoji = ?`,
+    )
+      .bind(userId, postId, emoji)
+      .run();
+  } else {
+    // 先清掉旧的，再插入新的：保证每人每楼只有一个反应
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM reactions WHERE user_id = ? AND target_type = 'post' AND target_id = ?`).bind(
+        userId,
+        postId,
+      ),
+      env.DB.prepare(
+        `INSERT INTO reactions (user_id, target_type, target_id, emoji, created_at) VALUES (?, 'post', ?, ?, ?)`,
+      ).bind(userId, postId, emoji, Date.now()),
+    ]);
+  }
+
+  const summary = await listReactions(env, [postId], userId);
+  return { active: existing?.emoji !== emoji, summary: summary.get(postId) || [] };
+}
+
+/* ------------------------------------------------------------------ 上传引用清理 */
+
+/** 正文里出现的对象键是否还被其他（未删除的）帖子或主题引用 */
+export async function isMediaKeyReferenced(
+  env: Env,
+  key: string,
+  exclude: { postId?: number; topicId?: number },
+): Promise<boolean> {
+  const pattern = `%/media/${key}%`;
+  const postRow = await first<{ n: number }>(
+    env,
+    `SELECT COUNT(*) AS n FROM posts
+      WHERE is_deleted = 0 AND content LIKE ? AND id != ?`,
+    pattern,
+    exclude.postId ?? 0,
+  );
+  if ((postRow?.n ?? 0) > 0) return true;
+  // 主题首楼正文同时存在于 posts，这里只额外看「草稿」是否还引用它
+  const draftRow = await first<{ n: number }>(
+    env,
+    `SELECT COUNT(*) AS n FROM drafts WHERE content LIKE ?`,
+    pattern,
+  );
+  return (draftRow?.n ?? 0) > 0;
+}
+
+/** 删除不再被任何内容引用的上传记录（R2 对象交给每日 cron） */
+export async function pruneUnreferencedUploads(env: Env, keys: string[]): Promise<number> {
+  let removed = 0;
+  for (const key of keys) {
+    if (await isMediaKeyReferenced(env, key, {})) continue;
+    const res = await env.DB.prepare('DELETE FROM uploads WHERE key = ?').bind(key).run();
+    removed += res.meta.changes ?? 0;
+  }
+  return removed;
+}

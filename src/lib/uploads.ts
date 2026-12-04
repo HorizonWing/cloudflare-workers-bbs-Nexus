@@ -291,3 +291,14 @@ export function countMarkdownImages(markdown: string): number {
   const re = /!\[[^\]]*\]\([^)\s]+\)/g;
   return (markdown.match(re) || []).length;
 }
+
+/* ------------------------------------------------------------------ 引用清理 */
+
+/** 从 Markdown 正文里提取站内图片的 R2 对象键 */
+export function extractMediaKeys(markdown: string): string[] {
+  const keys = new Set<string>();
+  const re = /!\[[^\]]*\]\(\/media\/(\d{4}\/\d{2}\/[0-9a-f]{16,32}\.(?:jpg|png|webp|gif))\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(markdown))) keys.add(m[1]);
+  return [...keys];
+}

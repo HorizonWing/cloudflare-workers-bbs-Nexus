@@ -4263,3 +4263,83 @@ html.lightbox-open body {
   color: var(--text-3);
   white-space: nowrap;
 }
+
+/* ------------------------------------------------------------------ 表情反应 */
+.reaction-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+  position: relative;
+}
+.reaction-bar.is-readonly {
+  margin-top: 8px;
+}
+.reaction-form {
+  margin: 0;
+  display: inline-flex;
+}
+.reaction-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, transform 0.1s;
+}
+.reaction-chip:hover {
+  border-color: var(--primary);
+  background: var(--surface-2);
+}
+.reaction-chip:active {
+  transform: scale(0.96);
+}
+.reaction-chip.is-mine {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+.reaction-chip.is-static {
+  cursor: default;
+}
+.reaction-chip.is-add {
+  padding: 3px 8px;
+}
+.reaction-emoji {
+  font-size: 14px;
+  line-height: 1;
+}
+.reaction-count {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.reaction-more {
+  font-size: 13px;
+  padding: 3px 8px;
+  color: var(--text-3);
+}
+.reaction-picker {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow-md);
+}
+/* display:flex 会覆盖 hidden 属性，必须显式收起来 */
+.reaction-picker[hidden] {
+  display: none;
+}

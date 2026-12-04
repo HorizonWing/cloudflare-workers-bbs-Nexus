@@ -499,6 +499,7 @@ const zh: Record<string, string> = {
   'bulk.noneSelected': '请先选择要处理的条目',
 
   'report.title': '举报内容',
+  'reaction.more': '更多表情',
   'report.reason.spam': '垃圾广告',
   'report.reason.abuse': '辱骂 / 骚扰',
   'report.reason.illegal': '违法违规',
@@ -1040,6 +1041,7 @@ const en: Record<string, string> = {
   'bulk.noneSelected': 'Select at least one item first',
 
   'report.title': 'Report content',
+  'reaction.more': 'More reactions',
   'report.reason.spam': 'Spam',
   'report.reason.abuse': 'Abuse / harassment',
   'report.reason.illegal': 'Illegal content',

@@ -13,8 +13,10 @@ import {
   incrementViews,
   isBookmarked,
   isFollowing,
+  listReactions,
   notify,
   notifyCategoryFollowers,
+  pruneUnreferencedUploads,
   notifyFollowers,
   notifyMentions,
 } from '../lib/db';
@@ -24,7 +26,7 @@ import { composePage, editPage, errorPage, topicPage } from '../views/pages';
 import { parseIntParam } from '../lib/utils';
 import { isStaff } from '../lib/auth';
 import { needsEmailVerification } from '../lib/emailverify';
-import { MAX_IMAGES_PER_POST, countMarkdownImages } from '../lib/uploads';
+import { MAX_IMAGES_PER_POST, countMarkdownImages, extractMediaKeys } from '../lib/uploads';
 
 const POSTS_PER_PAGE = 15;
 
@@ -54,10 +56,15 @@ get('/t/:id', async (ctx) => {
     }
   }
 
-  const [categories, bookmarked, following] = await Promise.all([
+  const [categories, bookmarked, following, reactions] = await Promise.all([
     getCategories(ctx.env),
     isBookmarked(ctx.env, ctx.user?.id ?? null, id),
     isFollowing(ctx.env, ctx.user?.id ?? null, id),
+    listReactions(
+      ctx.env,
+      posts.map((p) => p.id),
+      ctx.user?.id ?? null,
+    ),
   ]);
   const sidebar = await buildSidebar(ctx, categories);
 
@@ -71,6 +78,7 @@ get('/t/:id', async (ctx) => {
       totalPages: first.totalPages,
       bookmarked,
       following,
+      reactions,
       canModerate: isStaff(ctx.user),
       sort,
       sidebar,
@@ -272,7 +280,13 @@ post('/post/:id/edit', async (ctx) => {
       .slice(0, 5);
   }
 
+  const removedKeys = extractMediaKeys(post.content || '').filter((k) => !extractMediaKeys(content).includes(k));
+
   const result = await editPost(ctx.env, { postId, content, title, tags });
+
+  if (removedKeys.length) {
+    ctx.exec.waitUntil(pruneUnreferencedUploads(ctx.env, removedKeys).catch(() => undefined));
+  }
   return ctx.redirect(`/t/${result.topicId}?page=${pageOfPosition(result.position)}#p${postId}`, 'topic.editSuccess');
 });
 
@@ -324,17 +338,26 @@ post('/moderate/topic/:id', async (ctx) => {
 post('/moderate/post/:id', async (ctx) => {
   const id = parseIntParam(ctx.params.id, 0);
   if (!ctx.user) return ctx.redirect('/login');
-  const target = await ctx.env.DB.prepare('SELECT * FROM posts WHERE id = ?').bind(id).first<{ id: number; topic_id: number; author_id: string }>();
+  const target = await ctx.env.DB.prepare('SELECT * FROM posts WHERE id = ?')
+    .bind(id)
+    .first<{ id: number; topic_id: number; author_id: string; content: string }>();
   if (!target) return ctx.html(errorPage(ctx, 404), 404);
   if (!isStaff(ctx.user) && ctx.user.id !== target.author_id) {
     return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
   }
+
+  const oldKeys = extractMediaKeys(target.content || '');
 
   await ctx.env.DB.batch([
     ctx.env.DB.prepare('UPDATE posts SET is_deleted = 1 WHERE id = ?').bind(id),
     ctx.env.DB.prepare('UPDATE topics SET reply_count = MAX(reply_count - 1, 0) WHERE id = ?').bind(target.topic_id),
     ctx.env.DB.prepare('UPDATE users SET post_count = MAX(post_count - 1, 0) WHERE id = ?').bind(target.author_id),
   ]);
+
+  // 这一楼被删后，正文里的图片若已无人引用，就把上传记录清掉（R2 对象交给每日 cron）
+  if (oldKeys.length) {
+    ctx.exec.waitUntil(pruneUnreferencedUploads(ctx.env, oldKeys).catch(() => undefined));
+  }
 
   return ctx.redirect(`/t/${target.topic_id}`, 'admin.postDeleted');
 });

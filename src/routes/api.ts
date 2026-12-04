@@ -8,6 +8,8 @@ import {
   saveDraft,
   countUploadsSince,
   recordUpload,
+  isReaction,
+  toggleReaction,
 } from '../lib/db';
 import type { Ctx } from '../types';
 import {
@@ -121,6 +123,25 @@ post('/api/follow-category', async (ctx) => {
 /* ------------------------------------------------------------------ 草稿 */
 
 /** 保存草稿（autosave 或手动保存）：内容为空即删除该槽位 */
+post('/api/reaction', async (ctx) => {
+  if (!ctx.user) {
+    return wantsJson(ctx) ? ctx.json({ ok: false, error: 'unauthorized' }, 401) : ctx.redirect('/login');
+  }
+  const postId = Number.parseInt(String(ctx.form?.get('id') || ''), 10);
+  const emoji = String(ctx.form?.get('emoji') || '');
+  if (!Number.isFinite(postId) || postId <= 0) return ctx.json({ ok: false, error: 'bad_request' }, 400);
+  if (!isReaction(emoji)) return ctx.json({ ok: false, error: 'bad_request' }, 400);
+
+  // 目标必须存在且未被删除，避免给不存在的楼层挂反应
+  const post = await ctx.env.DB.prepare('SELECT id FROM posts WHERE id = ? AND is_deleted = 0')
+    .bind(postId)
+    .first<{ id: number }>();
+  if (!post) return ctx.json({ ok: false, error: 'not_found' }, 404);
+
+  const result = await toggleReaction(ctx.env, ctx.user.id, postId, emoji);
+  return ctx.json({ ok: true, ...result });
+});
+
 post('/api/draft', async (ctx) => {
   if (!ctx.user) return ctx.json({ ok: false, error: 'unauthorized' }, 401);
 

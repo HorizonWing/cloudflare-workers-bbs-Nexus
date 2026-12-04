@@ -454,6 +454,13 @@ export function adminReports(
   const statusLabel = (s: string) =>
     s === 'pending' ? ctx.t('admin.pending') : s === 'resolved' ? ctx.t('admin.resolved') : ctx.t('admin.dismissed');
 
+  // 举报理由是固定枚举，展示成可读文案；未知值原样显示，方便排查
+  const reasonLabel = (reason: string) => {
+    const key = `report.reason.${reason}`;
+    const text = ctx.t(key);
+    return text === key ? reason : text;
+  };
+
   const body = `<section class="card">
       <div class="card-head"><h2>${e(ctx.t('admin.reportsList'))}</h2></div>
       ${
@@ -464,7 +471,7 @@ export function adminReports(
                   (r) => `<div class="report-item">
                     <div class="report-head">
                       <span class="badge ${r.status === 'pending' ? 'badge-warn' : 'badge-ok'}">${e(statusLabel(r.status))}</span>
-                      <strong>${e(r.reason)}</strong>
+                      <strong>${e(reasonLabel(r.reason))}</strong>
                       <span class="muted">· ${e(r.target_type)} #${r.target_id}</span>
                       <span class="report-time">${e(formatDateTime(r.created_at, ctx.locale))}</span>
                     </div>

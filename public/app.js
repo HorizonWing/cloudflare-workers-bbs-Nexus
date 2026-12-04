@@ -307,6 +307,85 @@
     refresh();
   });
 
+  /* ---------------------------------------------------------------- reactions */
+
+  // 表情反应：AJAX 切换后重绘整条反应栏，避免本地状态与服务端不一致
+  function renderReactions(bar, list) {
+    const postId = bar.getAttribute('data-reaction-bar');
+    const all = ['👍', '❤️', '😂', '🎉', '👀'];
+    const active = new Set(list.map((r) => r.emoji));
+    const esc = function (v) {
+      return String(v).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    };
+
+    let html = list
+      .map(function (r) {
+        return (
+          '<form class="reaction-form" method="post" action="/api/reaction" data-reaction="' + postId + '">' +
+          '<input type="hidden" name="id" value="' + postId + '">' +
+          '<input type="hidden" name="emoji" value="' + esc(r.emoji) + '">' +
+          '<button class="reaction-chip ' + (r.mine ? 'is-mine' : '') + '" type="submit">' +
+          '<span class="reaction-emoji">' + esc(r.emoji) + '</span>' +
+          '<span class="reaction-count">' + r.count + '</span></button></form>'
+        );
+      })
+      .join('');
+
+    const missing = all.filter(function (e) {
+      return !active.has(e);
+    });
+    if (missing.length) {
+      html +=
+        '<button class="reaction-chip reaction-more" type="button" data-reaction-more aria-label="more">＋</button>' +
+        '<div class="reaction-picker" hidden data-reaction-picker>' +
+        missing
+          .map(function (e) {
+            return (
+              '<form class="reaction-form" method="post" action="/api/reaction" data-reaction="' + postId + '">' +
+              '<input type="hidden" name="id" value="' + postId + '">' +
+              '<input type="hidden" name="emoji" value="' + esc(e) + '">' +
+              '<button class="reaction-chip is-add" type="submit">' +
+              '<span class="reaction-emoji">' + esc(e) + '</span></button></form>'
+            );
+          })
+          .join('') +
+        '</div>';
+    }
+    bar.innerHTML = html;
+  }
+
+  document.addEventListener('submit', function (e) {
+    var form = e.target.closest('form[data-reaction]');
+    if (!form || !window.fetch) return;
+    e.preventDefault();
+    postForm(form)
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (data) {
+        if (!data.ok) {
+          if (data.error === 'unauthorized') location.href = '/login';
+          return;
+        }
+        var bar = form.closest('[data-reaction-bar]');
+        if (bar) renderReactions(bar, data.summary || []);
+      })
+      .catch(function () {});
+  });
+
+  // 展开 / 收起表情选择器
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-reaction-more]');
+    if (!btn) return;
+    var bar = btn.closest('[data-reaction-bar]');
+    var picker = bar ? bar.querySelector('[data-reaction-picker]') : null;
+    if (!picker) return;
+    e.preventDefault();
+    picker.hidden = !picker.hidden;
+  });
+
   /* ---------------------------------------------------------------- confirm */
 
   document.addEventListener('submit', function (e) {

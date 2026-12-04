@@ -6,12 +6,14 @@ import {
   setSetting,
   stats as fetchStats,
   logAudit,
+  pruneUnreferencedUploads,
   listAuditLogs,
 } from '../lib/db';
 import { adminAudit, adminCategories, adminOverview, adminReports, adminSettings, adminTopics, adminUsers } from '../views/admin';
 import { errorPage } from '../views/pages';
 import { isAdmin, isStaff } from '../lib/auth';
 import { parseIntParam } from '../lib/utils';
+import { extractMediaKeys } from '../lib/uploads';
 import type { User } from '../lib/types';
 import type { Ctx } from '../types';
 
@@ -357,17 +359,23 @@ post('/admin/posts/:id/delete', async (ctx) => {
   const denied = guard(ctx);
   if (denied) return denied;
   const id = parseIntParam(ctx.params.id, 0);
-  const target = await ctx.env.DB.prepare('SELECT id, topic_id, author_id FROM posts WHERE id = ?').bind(id).first<any>();
+  const target = await ctx.env.DB.prepare('SELECT id, topic_id, author_id, content FROM posts WHERE id = ?')
+    .bind(id)
+    .first<any>();
   if (!target) return ctx.html(errorPage(ctx, 404), 404);
+
+  const oldKeys = target.content ? extractMediaKeys(target.content) : [];
 
   // 硬删除回复：FTS 由 DELETE 触发器清理
   await ctx.env.DB.batch([
     ctx.env.DB.prepare('DELETE FROM likes WHERE target_type = \'post\' AND target_id = ?').bind(id),
+    ctx.env.DB.prepare("DELETE FROM reactions WHERE target_type = 'post' AND target_id = ?").bind(id),
     ctx.env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(id),
     ctx.env.DB.prepare('UPDATE topics SET reply_count = MAX(reply_count - 1, 0) WHERE id = ?').bind(target.topic_id),
     ctx.env.DB.prepare('UPDATE users SET post_count = MAX(post_count - 1, 0) WHERE id = ?').bind(target.author_id),
   ]);
   await logAudit(ctx.env, { actorId: ctx.user!.id, action: 'post.delete', targetType: 'post', targetId: id });
+  if (oldKeys.length) await pruneUnreferencedUploads(ctx.env, oldKeys).catch(() => undefined);
   return ctx.redirect('/admin/topics?tab=replies', 'admin.replyDeleted');
 });
 

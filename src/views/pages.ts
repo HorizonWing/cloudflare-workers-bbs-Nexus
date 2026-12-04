@@ -178,6 +178,7 @@ export function topicPage(
     totalPages: number;
     bookmarked: boolean;
     following?: boolean;
+    reactions?: Map<number, { emoji: string; count: number; mine: boolean }[]>;
     canModerate: boolean;
     sort: 'asc' | 'desc';
     sidebar: string;
@@ -236,7 +237,9 @@ export function topicPage(
       </div>
     </header>`;
 
-  const postList = posts.map((p, idx) => postCard(ctx, p, topic, idx === 0 ? 1 : p.position, canModerate)).join('');
+  const postList = posts
+    .map((p, idx) => postCard(ctx, p, topic, idx === 0 ? 1 : p.position, canModerate, data.reactions?.get(p.id) || []))
+    .join('');
 
   const composer = topic.is_locked
     ? `<div class="reply-locked">${icon('lock', 18)}<span>${e(ctx.t('topic.lockedDesc'))}</span></div>`
@@ -297,6 +300,70 @@ export function topicPage(
   });
 }
 
+/**
+ * 表情反应条。
+ *
+ * 只渲染「已经有反应」的表情 + 一个展开按钮；展开后出现全部五种，
+ * 这样没有反应的楼层不会占一屏幕空格子。登录用户可直接点选切换，
+ * 未登录时按钮禁用并提示登录。
+ */
+function reactionBar(ctx: Ctx, postId: number, reactions: { emoji: string; count: number; mine: boolean }[]): string {
+  if (!ctx.user) {
+    // 未登录：只展示已有计数，不提供操作入口
+    if (!reactions.length) return '';
+    return `<div class="reaction-bar is-readonly">
+      ${reactions
+        .map(
+          (r) => `<span class="reaction-chip is-static ${r.mine ? 'is-mine' : ''}">
+            <span class="reaction-emoji">${e(r.emoji)}</span><span class="reaction-count">${r.count}</span>
+          </span>`,
+        )
+        .join('')}
+    </div>`;
+  }
+
+  const active = new Set(reactions.map((r) => r.emoji));
+  const all = ['👍', '❤️', '😂', '🎉', '👀'];
+  const chips = reactions
+    .map(
+      (r) => `<form class="reaction-form" method="post" action="/api/reaction" data-reaction="${postId}">
+        ${csrfField(ctx)}
+        <input type="hidden" name="id" value="${postId}" />
+        <input type="hidden" name="emoji" value="${e(r.emoji)}" />
+        <button class="reaction-chip ${r.mine ? 'is-mine' : ''}" type="submit" title="${e(r.emoji)}">
+          <span class="reaction-emoji">${e(r.emoji)}</span><span class="reaction-count">${r.count}</span>
+        </button>
+      </form>`,
+    )
+    .join('');
+
+  const picker = all
+    .filter((emoji) => !active.has(emoji))
+    .map(
+      (emoji) => `<form class="reaction-form" method="post" action="/api/reaction" data-reaction="${postId}" hidden data-picker>
+        ${csrfField(ctx)}
+        <input type="hidden" name="id" value="${postId}" />
+        <input type="hidden" name="emoji" value="${e(emoji)}" />
+        <button class="reaction-chip is-add" type="submit" title="${e(emoji)}">
+          <span class="reaction-emoji">${e(emoji)}</span>
+        </button>
+      </form>`,
+    )
+    .join('');
+
+  return `<div class="reaction-bar" data-reaction-bar="${postId}">
+    ${chips}
+    ${
+      picker
+        ? `<button class="reaction-chip reaction-more" type="button" data-reaction-more aria-label="${e(
+            ctx.t('reaction.more'),
+          )}">＋</button>
+           <div class="reaction-picker" hidden data-reaction-picker>${picker}</div>`
+        : ''
+    }
+  </div>`;
+}
+
 function moderateMenu(ctx: Ctx, topic: TopicRow): string {
   const action = (name: string, label: string, iconName: string, danger = false) =>
     `<form method="post" action="/moderate/topic/${topic.id}">
@@ -317,7 +384,14 @@ function moderateMenu(ctx: Ctx, topic: TopicRow): string {
     </details>`;
 }
 
-export function postCard(ctx: Ctx, post: PostRow, topic: TopicRow, floor: number, canModerate: boolean): string {
+export function postCard(
+  ctx: Ctx,
+  post: PostRow,
+  topic: TopicRow,
+  floor: number,
+  canModerate: boolean,
+  reactions: { emoji: string; count: number; mine: boolean }[] = [],
+): string {
   const isOp = floor === 1;
   const author = post.author_name || post.author_username;
   const likeForm = `<form class="like-form ${post.liked ? 'is-liked' : ''}" method="post" action="/api/like" data-like="post" data-id="${post.id}">
@@ -349,6 +423,7 @@ export function postCard(ctx: Ctx, post: PostRow, topic: TopicRow, floor: number
         <a class="post-anchor" href="/t/${topic.id}#p${post.id}" aria-label="permalink">#${post.id}</a>
       </div>
       <div class="md">${normalizeHeadingLevels(post.content_html)}</div>
+      ${reactionBar(ctx, post.id, reactions)}
       <div class="post-actions">
         ${likeForm}
         ${
