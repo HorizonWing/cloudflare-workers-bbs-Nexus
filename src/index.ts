@@ -243,7 +243,14 @@ export default {
       const rule = rateRule(path, method);
       if (rule) {
         const ip = clientIp(req);
-        const result = rateLimit(`${rule.key}:${ip}`, rule.limit, rule.window);
+        // 先走跨 isolate 的 Cache 计数：只在单机内存里计数时，线上每个 isolate
+        // 都从 0 开始，配额永远触发不了（本地只有一个 isolate，因此测不出来）。
+        let result: { ok: boolean; retryAfter: number };
+        try {
+          result = await clusterRateLimit(`r:${rule.key}:${ip}`, rule.limit, Math.round(rule.window / 1000));
+        } catch {
+          result = rateLimit(`${rule.key}:${ip}`, rule.limit, rule.window);
+        }
         if (!result.ok) {
           const ctx = await buildContext(req, env, exec, match.params);
           if (path.startsWith('/api/')) {
