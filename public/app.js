@@ -257,7 +257,7 @@
     var all = form.querySelector('[data-bulk-all]');
     var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="ids"]'));
     var countEl = form.querySelector('[data-bulk-count]');
-    var submit = form.querySelector('[data-bulk-submit]');
+
     var tpl = countEl ? countEl.getAttribute('data-template') || '' : '';
 
     var selected = function () {
@@ -269,7 +269,10 @@
     var refresh = function () {
       var n = selected().length;
       if (countEl) countEl.textContent = n ? tpl.replace('{count}', String(n)) : '';
-      if (submit) submit.disabled = n === 0;
+      // 通知页「删除」是表单默认 action，选中才可用；「标为已读」等其它带 data-bulk-submit 的按钮同理
+      form.querySelectorAll('[data-bulk-submit]').forEach(function (btn) {
+        btn.disabled = n === 0;
+      });
       if (all) {
         all.checked = n > 0 && n === boxes.length;
         all.indeterminate = n > 0 && n < boxes.length;
@@ -289,6 +292,9 @@
     });
 
     form.addEventListener('submit', function (e) {
+      // 行内单独操作的按钮（带 name 的 submitter）不需要选中项，别拦它
+      var submitter = e.submitter;
+      if (submitter && !submitter.hasAttribute('data-bulk-submit') && submitter.name) return;
       if (!selected().length) {
         e.preventDefault();
         toast(form.getAttribute('data-bulk-empty') || 'Select at least one item first', 'error');

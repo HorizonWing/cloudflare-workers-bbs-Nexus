@@ -678,6 +678,23 @@ export async function notifyCategoryFollowers(
   await env.DB.batch(stmts);
 }
 
+/** 批量取消关注板块（设置页用），仅作用于当前用户 */
+export async function unfollowCategories(env: Env, userId: string, categoryIds: number[]): Promise<number> {
+  if (!categoryIds.length) return 0;
+  const placeholders = categoryIds.map(() => '?').join(',');
+  const res = await env.DB.prepare(
+    `DELETE FROM category_follows WHERE user_id = ? AND category_id IN (${placeholders})`,
+  )
+    .bind(userId, ...categoryIds)
+    .run();
+  await env.DB.prepare(
+    `DELETE FROM category_follow_digest WHERE user_id = ? AND category_id IN (${placeholders})`,
+  )
+    .bind(userId, ...categoryIds)
+    .run();
+  return res.meta.changes ?? 0;
+}
+
 /* ------------------------------------------------------------------ 用户 */
 
 export async function getUserByUsername(env: Env, username: string): Promise<User | null> {
@@ -749,14 +766,25 @@ export interface NotificationRow {
   anchor_post_id: number | null;
 }
 
-/** 通知列表：支持只看未读；楼层位置用于直接跳到具体某一楼 */
+/** 通知类型 → 用户可见分组。system / like 归入「其他」，避免页签过多。 */
+export const NOTIFICATION_TYPES = ['reply', 'mention', 'follow', 'category'] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+/** 通知列表：支持只看未读、按类型过滤；楼层位置用于直接跳到具体某一楼 */
 export async function listNotifications(
   env: Env,
   userId: string,
-  opts: { unreadOnly?: boolean; limit?: number } = {},
+  opts: { unreadOnly?: boolean; types?: string[]; limit?: number } = {},
 ): Promise<NotificationRow[]> {
   const limit = Math.min(Math.max(opts.limit ?? 60, 1), 200);
-  const unreadClause = opts.unreadOnly ? 'AND n.is_read = 0' : '';
+  const clauses = ['n.user_id = ?'];
+  const params: unknown[] = [userId];
+  if (opts.unreadOnly) clauses.push('n.is_read = 0');
+  if (opts.types?.length) {
+    clauses.push(`n.type IN (${opts.types.map(() => '?').join(',')})`);
+    params.push(...opts.types);
+  }
+  params.push(limit);
   return all<NotificationRow>(
     env,
     `SELECT n.id, n.type, n.topic_id, n.post_id, n.created_at, n.is_read,
@@ -767,11 +795,45 @@ export async function listNotifications(
      LEFT JOIN users u ON u.id = n.actor_id
      LEFT JOIN topics t ON t.id = n.topic_id AND t.is_deleted = 0
      LEFT JOIN posts ap ON ap.id = n.post_id AND ap.is_deleted = 0
-     WHERE n.user_id = ? ${unreadClause}
+     WHERE ${clauses.join(' AND ')}
      ORDER BY n.created_at DESC LIMIT ?`,
-    userId,
-    limit,
+    ...params,
   );
+}
+
+/** 各类型的未读数量，用于页签上的角标 */
+export async function notificationTypeCounts(
+  env: Env,
+  userId: string,
+): Promise<Record<string, { total: number; unread: number }>> {
+  const rows = await all<{ type: string; total: number; unread: number }>(
+    env,
+    `SELECT type,
+            COUNT(*) AS total,
+            SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END) AS unread
+       FROM notifications WHERE user_id = ? GROUP BY type`,
+    userId,
+  );
+  const out: Record<string, { total: number; unread: number }> = {};
+  for (const r of rows) out[r.type] = { total: Number(r.total), unread: Number(r.unread) };
+  return out;
+}
+
+/** 批量标记已读 / 删除，按当前用户作用域执行，返回实际影响行数 */
+export async function bulkNotifications(
+  env: Env,
+  userId: string,
+  ids: number[],
+  action: 'read' | 'delete',
+): Promise<number> {
+  if (!ids.length) return 0;
+  const placeholders = ids.map(() => '?').join(',');
+  const sql =
+    action === 'delete'
+      ? `DELETE FROM notifications WHERE user_id = ? AND id IN (${placeholders})`
+      : `UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0 AND id IN (${placeholders})`;
+  const res = await env.DB.prepare(sql).bind(userId, ...ids).run();
+  return res.meta.changes ?? 0;
 }
 
 /** 单条通知标记已读（点开即读，不用等「全部已读」） */

@@ -740,11 +740,62 @@ export function profilePage(
   return layout(ctx, { body, title: p.display_name, description: p.bio || undefined });
 }
 
+/* ------------------------------------------------------------------ 关注板块管理 */
+
+/** 设置页里的「关注的板块」卡片：行内可单独取关，顶部可多选批量取关 */
+function followedCategoriesCard(ctx: Ctx, categories: Category[]): string {
+  if (!categories.length) {
+    return `<div class="card form-card">
+      <h2>${e(ctx.t('category.follows'))}</h2>
+      <p class="hint">${e(ctx.t('category.noFollows'))}</p>
+    </div>`;
+  }
+
+  const rows = categories
+    .map(
+      (c) => `<div class="followed-cat">
+        <label class="followed-cat-check">
+          <input type="checkbox" name="ids" value="${c.id}" aria-label="${e(categoryName(c, ctx.locale))}" />
+        </label>
+        <a class="followed-cat-link" href="/c/${e(c.slug)}">
+          <span class="cat-dot" style="--c:${e(c.color || '#cc785c')}"></span>
+          <span class="followed-cat-name">${e(categoryName(c, ctx.locale))}</span>
+        </a>
+        <span class="followed-cat-count">${c.topic_count} ${e(ctx.t('home.stats.topics'))}</span>
+        <button class="btn btn-ghost btn-sm" type="submit" name="category_id" value="${c.id}"
+          formaction="/settings/categories" formnovalidate>${e(ctx.t('category.unfollow'))}</button>
+      </div>`,
+    )
+    .join('');
+
+  return `<div class="card form-card">
+    <h2>${e(ctx.t('category.follows'))}</h2>
+    <p class="hint">${e(ctx.t('category.followsDesc'))}</p>
+    <form method="post" action="/settings/categories" data-bulk-form data-bulk-empty="${e(ctx.t('bulk.noneSelected'))}">
+      ${csrfField(ctx)}
+      <div class="bulk-bar">
+        <label class="bulk-all"><input type="checkbox" data-bulk-all /><span>${e(ctx.t('bulk.selectAll'))}</span></label>
+        <span class="bulk-count" data-bulk-count data-template="${e(ctx.t('bulk.selected'))}"></span>
+        <button class="btn btn-outline btn-sm is-danger-text" type="submit" data-bulk-submit>
+          ${icon('trash', 14)}<span>${e(ctx.t('category.unfollow'))}</span>
+        </button>
+      </div>
+      <div class="followed-cat-list">${rows}</div>
+    </form>
+  </div>`;
+}
+
 /* ------------------------------------------------------------------ 设置 */
 
 export function settingsPage(
   ctx: Ctx,
-  data: { user: User; accounts: { provider: string; username: string | null; created_at: number }[]; error?: string; ok?: string },
+  data: {
+    user: User;
+    accounts: { provider: string; username: string | null; created_at: number }[];
+    followedCategories?: Category[];
+    error?: string;
+    ok?: string;
+  },
 ): string {
   const u = data.user;
   const providers = enabledProviders(ctx.env);
@@ -851,6 +902,8 @@ export function settingsPage(
       ${verifyRequired && !emailVerified ? `<p class="hint">${icon('alert', 13)}${e(ctx.t('email.requiredHint'))}</p>` : ''}
     </div>
 
+    ${followedCategoriesCard(ctx, data.followedCategories || [])}
+
     <div class="card form-card">
       <h2>${e(ctx.t('user.connected'))}</h2>
       <div class="account-list">
@@ -911,48 +964,108 @@ export function notificationsPage(
   data: {
     rows: NotificationRow[];
     unreadOnly?: boolean;
+    activeType?: string;
+    counts?: Record<string, { total: number; unread: number }>;
   },
 ): string {
-  const { rows, unreadOnly = false } = data;
+  const { rows, unreadOnly = false, activeType = '', counts = {} } = data;
   const hasUnread = rows.some((r) => !r.is_read);
-  const filterHref = (unread: boolean) => (unread ? '/notifications?filter=unread' : '/notifications');
-  const markAllAction = unreadOnly ? '/notifications/read?filter=unread' : '/notifications/read';
+
+  /** 构造保留当前筛选的链接 */
+  const href = (overrides: { type?: string; unread?: boolean } = {}) => {
+    const params = new URLSearchParams();
+    const type = overrides.type !== undefined ? overrides.type : activeType;
+    const unread = overrides.unread !== undefined ? overrides.unread : unreadOnly;
+    if (type) params.set('type', type);
+    if (unread) params.set('filter', 'unread');
+    const qs = params.toString();
+    return qs ? `/notifications?${qs}` : '/notifications';
+  };
+
+  // 类型页签：全部 + 四类。数字用未读计数，未读为 0 时不显示角标
+  const typeTabs = [
+    { key: '', label: ctx.t('notif.typeAll') },
+    { key: 'reply', label: ctx.t('notif.typeReply') },
+    { key: 'mention', label: ctx.t('notif.typeMention') },
+    { key: 'follow', label: ctx.t('notif.typeFollow') },
+    { key: 'category', label: ctx.t('notif.typeCategory') },
+  ];
+
+  const totalUnread = Object.values(counts).reduce((sum, c) => sum + c.unread, 0);
 
   const body = `<div class="page-head page-head-row">
       <div><h1>${e(ctx.t('user.notifications'))}</h1><p>${e(ctx.t('notif.emptyDesc'))}</p></div>
-      ${
-        hasUnread
-          ? `<form method="post" action="${markAllAction}">${csrfField(ctx)}<button class="btn btn-outline btn-sm" type="submit">${e(
-              ctx.t('notif.markAll'),
-            )}</button></form>`
-          : ''
-      }
     </div>
     <div class="feed-head">
       <div class="tabs">
-        <a class="tab ${unreadOnly ? '' : 'is-active'}" href="${filterHref(false)}">${e(ctx.t('notif.filterAll'))}</a>
-        <a class="tab ${unreadOnly ? 'is-active' : ''}" href="${filterHref(true)}">${e(ctx.t('notif.filterUnread'))}</a>
+        <a class="tab ${unreadOnly ? '' : 'is-active'}" href="${href({ unread: false })}">${e(ctx.t('notif.filterAll'))}</a>
+        <a class="tab ${unreadOnly ? 'is-active' : ''}" href="${href({ unread: true })}">${e(ctx.t('notif.filterUnread'))}</a>
       </div>
-      ${ctx.unread > 0 ? `<span class="notif-count">${e(ctx.t('notif.new', { count: ctx.unread }))}</span>` : ''}
+      ${totalUnread > 0 ? `<span class="notif-count">${e(ctx.t('notif.new', { count: totalUnread }))}</span>` : ''}
     </div>
-    <div class="notif-list">${
+    <div class="feed-head notif-type-head">
+      <div class="tabs notif-type-tabs">
+        ${typeTabs
+          .map((tab) => {
+            const unread = tab.key ? counts[tab.key]?.unread ?? 0 : totalUnread;
+            return `<a class="tab ${activeType === tab.key ? 'is-active' : ''}" href="${href({ type: tab.key })}">${e(
+              tab.label,
+            )}${unread > 0 ? `<span class="tab-badge">${unread > 99 ? '99+' : unread}</span>` : ''}</a>`;
+          })
+          .join('')}
+      </div>
+    </div>
+    ${
       rows.length
-        ? rows
-            .map(
-              (n) => `<a class="notif-item ${n.is_read ? '' : 'is-unread'}" href="/notifications/${n.id}">
-                ${avatar({ name: n.actor_name || ctx.t('notif.systemActor'), username: n.actor_username || '', url: n.actor_avatar, size: 36 })}
-                <div class="notif-body">
-                  <div class="notif-text"><strong>${e(n.actor_name || ctx.t('notif.systemActor'))}</strong> ${e(ctx.t('notif.' + n.type))}</div>
-                  ${n.topic_title ? `<div class="notif-topic">${e(n.topic_title)}</div>` : ''}
-                </div>
-                <span class="notif-time">${e(formatRelative(n.created_at, ctx.locale, ctx.t))}</span>
-              </a>`,
-            )
-            .join('')
-        : unreadOnly
+        ? `<form class="bulk-form notif-bulk" method="post" action="/notifications/delete" data-bulk-form
+            data-bulk-empty="${e(ctx.t('bulk.noneSelected'))}">
+            ${csrfField(ctx)}
+            ${unreadOnly ? '<input type="hidden" name="filter" value="unread" />' : ''}
+            ${activeType ? `<input type="hidden" name="type" value="${e(activeType)}" />` : ''}
+            <div class="bulk-bar">
+              <label class="bulk-all"><input type="checkbox" data-bulk-all /><span>${e(ctx.t('bulk.selectAll'))}</span></label>
+              <span class="bulk-count" data-bulk-count data-template="${e(ctx.t('bulk.selected'))}"></span>
+              <div class="notif-bulk-actions">
+                <button class="btn btn-outline btn-sm" type="submit" formaction="/notifications/read" data-bulk-submit>
+                  ${icon('check', 14)}<span>${e(ctx.t('notif.markSelected'))}</span>
+                </button>
+                <button class="btn btn-outline btn-sm is-danger-text" type="submit" data-bulk-submit>
+                  ${icon('trash', 14)}<span>${e(ctx.t('notif.deleteSelected'))}</span>
+                </button>
+              </div>
+            </div>
+            <div class="notif-list">${rows
+              .map(
+                (n) => `<div class="notif-row ${n.is_read ? '' : 'is-unread'}">
+                  <label class="notif-check">
+                    <input type="checkbox" name="ids" value="${n.id}" aria-label="${e(ctx.t('bulk.selectOne'))}" />
+                  </label>
+                  <a class="notif-item ${n.is_read ? '' : 'is-unread'}" href="/notifications/${n.id}">
+                    ${avatar({ name: n.actor_name || ctx.t('notif.systemActor'), username: n.actor_username || '', url: n.actor_avatar, size: 36 })}
+                    <div class="notif-body">
+                      <div class="notif-text"><strong>${e(n.actor_name || ctx.t('notif.systemActor'))}</strong> ${e(ctx.t('notif.' + n.type))}</div>
+                      ${n.topic_title ? `<div class="notif-topic">${e(n.topic_title)}</div>` : ''}
+                    </div>
+                    <span class="notif-time">${e(formatRelative(n.created_at, ctx.locale, ctx.t))}</span>
+                  </a>
+                </div>`,
+              )
+              .join('')}</div>
+          </form>
+          ${
+            hasUnread
+              ? `<form class="notif-mark-all" method="post" action="/notifications/read">
+                  ${csrfField(ctx)}
+                  ${unreadOnly ? '<input type="hidden" name="filter" value="unread" />' : ''}
+                  ${activeType ? `<input type="hidden" name="type" value="${e(activeType)}" />` : ''}
+                  <button class="btn btn-ghost btn-sm" type="submit">${e(ctx.t('notif.markAll'))}</button>
+                </form>`
+              : ''
+          }`
+        : unreadOnly || activeType
           ? emptyState(ctx.t('notif.allRead'), ctx.t('notif.allReadDesc'))
           : emptyState(ctx.t('notif.empty'), ctx.t('notif.emptyDesc'))
-    }</div>`;
+    }`;
 
   return layout(ctx, { body, title: ctx.t('user.notifications') });
 }

@@ -2,7 +2,9 @@ import { get, post } from '../router';
 import type { Ctx } from '../types';
 import {
   bookmarkedTopics,
+  bulkNotifications,
   deleteDraft,
+  followedCategories,
   followedTopics,
   getUserByUsername,
   likesReceived,
@@ -11,8 +13,11 @@ import {
   listTopics,
   markAllNotificationsRead,
   markNotificationRead,
+  notificationTypeCounts,
+  NOTIFICATION_TYPES,
   topicsMentioning,
   topicsRepliedBy,
+  unfollowCategories,
 } from '../lib/db';
 import type { TopicRow } from '../lib/db';
 import { bookmarksPage, draftsPage, errorPage, notificationsPage, profilePage, settingsPage } from '../views/pages';
@@ -27,6 +32,21 @@ function safeUrl(raw: string): string | null {
   const value = raw.trim();
   if (!value) return '';
   return /^https?:\/\/[^\s]+$/i.test(value) && value.length <= 200 ? value : null;
+}
+
+/** 设置页需要的数据：绑定账号 + 关注的板块，集中一处避免各分支漏传 */
+async function settingsData(
+  env: Ctx['env'],
+  user: NonNullable<Ctx['user']>,
+  extra: { error?: string; ok?: string } = {},
+) {
+  const [accounts, followed] = await Promise.all([
+    env.DB.prepare('SELECT provider, username, created_at FROM oauth_accounts WHERE user_id = ? ORDER BY created_at ASC')
+      .bind(user.id)
+      .all<{ provider: string; username: string | null; created_at: number }>(),
+    followedCategories(env, user.id),
+  ]);
+  return { user, accounts: accounts.results ?? [], followedCategories: followed, ...extra };
 }
 
 /* ------------------------------------------------------------------ 个人主页 */
@@ -80,13 +100,16 @@ get('/u/:username', async (ctx) => {
 
 get('/settings', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login?next=/settings');
-  const accounts = await ctx.env.DB.prepare(
-    'SELECT provider, username, created_at FROM oauth_accounts WHERE user_id = ? ORDER BY created_at ASC',
-  )
-    .bind(ctx.user.id)
-    .all<{ provider: string; username: string | null; created_at: number }>();
+  return ctx.html(settingsPage(ctx, await settingsData(ctx.env, ctx.user)));
+});
 
-  return ctx.html(settingsPage(ctx, { user: ctx.user, accounts: accounts.results ?? [] }));
+post('/settings/categories', async (ctx) => {
+  if (!ctx.user) return ctx.redirect('/login?next=/settings');
+  // 逐个取关走普通表单（category_id），批量走多选（ids），两条路径都不需要额外页面
+  const single = Number.parseInt(String(ctx.form?.get('category_id') || ''), 10);
+  const ids = Number.isFinite(single) && single > 0 ? [single] : selectedIds(ctx);
+  await unfollowCategories(ctx.env, ctx.user.id, ids);
+  return ctx.redirect('/settings', 'category.unfollowed');
 });
 
 post('/settings/profile', async (ctx) => {
@@ -99,14 +122,8 @@ post('/settings/profile', async (ctx) => {
   const location = String(ctx.form?.get('location') || '').trim().slice(0, 60);
   const bio = String(ctx.form?.get('bio') || '').trim().slice(0, 300);
 
-  const fail = async (msg: string) => {
-    const accounts = await ctx.env.DB.prepare(
-      'SELECT provider, username, created_at FROM oauth_accounts WHERE user_id = ?',
-    )
-      .bind(u.id)
-      .all<{ provider: string; username: string | null; created_at: number }>();
-    return ctx.html(settingsPage(ctx, { user: u, accounts: accounts.results ?? [], error: msg }), 400);
-  };
+  const fail = async (msg: string) =>
+    ctx.html(settingsPage(ctx, await settingsData(ctx.env, u, { error: msg })), 400);
 
   if (!display_name) return fail(ctx.t('error.badRequest'));
   if (email && !isValidEmail(email)) return fail(ctx.t('auth.invalidEmail'));
@@ -151,13 +168,8 @@ post('/settings/password', async (ctx) => {
   const next = String(ctx.form?.get('password') || '');
 
   if (!(await verifyPassword(ctx.user.password_hash, current))) {
-    const accounts = await ctx.env.DB.prepare(
-      'SELECT provider, username, created_at FROM oauth_accounts WHERE user_id = ?',
-    )
-      .bind(ctx.user.id)
-      .all<{ provider: string; username: string | null; created_at: number }>();
     return ctx.html(
-      settingsPage(ctx, { user: ctx.user, accounts: accounts.results ?? [], error: ctx.t('user.wrongPassword') }),
+      settingsPage(ctx, await settingsData(ctx.env, ctx.user, { error: ctx.t('user.wrongPassword') })),
       400,
     );
   }
@@ -205,12 +217,37 @@ post('/settings/disconnect', async (ctx) => {
 
 /* ------------------------------------------------------------------ 通知 */
 
+/** 从表单里取出选中的主题 id（去重、限量，避免构造超大语句） */
+function selectedIds(ctx: Ctx): number[] {
+  const raw = ctx.form?.getAll('ids') ?? [];
+  const ids = new Set<number>();
+  for (const v of raw) {
+    const n = Number.parseInt(String(v), 10);
+    if (Number.isFinite(n) && n > 0) ids.add(n);
+    if (ids.size >= 200) break;
+  }
+  return [...ids];
+}
+
+
 get('/notifications', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login?next=/notifications');
   const unreadOnly = ctx.query.get('filter') === 'unread';
-  const rows = await listNotifications(ctx.env, ctx.user.id, { unreadOnly, limit: 60 });
 
-  return ctx.html(notificationsPage(ctx, { rows, unreadOnly }));
+  // 类型筛选：?type=reply|mention|follow|category，未知值忽略
+  const rawType = ctx.query.get('type') || '';
+  const activeType = (NOTIFICATION_TYPES as readonly string[]).includes(rawType) ? rawType : '';
+
+  const [rows, counts] = await Promise.all([
+    listNotifications(ctx.env, ctx.user.id, {
+      unreadOnly,
+      types: activeType ? [activeType] : undefined,
+      limit: 60,
+    }),
+    notificationTypeCounts(ctx.env, ctx.user.id),
+  ]);
+
+  return ctx.html(notificationsPage(ctx, { rows, unreadOnly, activeType, counts }));
 });
 
 /** 点开单条通知：标记已读后跳到具体楼层（含分页与锚点） */
@@ -243,10 +280,33 @@ get('/notifications/:id', async (ctx) => {
 
 post('/notifications/read', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login');
+  // 带 ids 时只标记选中项；不带则沿用「全部标为已读」
+  const ids = selectedIds(ctx);
+  if (ids.length) {
+    await bulkNotifications(ctx.env, ctx.user.id, ids, 'read');
+    return ctx.redirect(notificationsBack(ctx), 'bulk.markedRead');
+  }
   await markAllNotificationsRead(ctx.env, ctx.user.id);
-  const back = ctx.query.get('filter') === 'unread' ? '/notifications?filter=unread' : '/notifications';
-  return ctx.redirect(back);
+  return ctx.redirect(notificationsBack(ctx));
 });
+
+post('/notifications/delete', async (ctx) => {
+  if (!ctx.user) return ctx.redirect('/login');
+  const ids = selectedIds(ctx);
+  if (!ids.length) return ctx.redirect(notificationsBack(ctx));
+  await bulkNotifications(ctx.env, ctx.user.id, ids, 'delete');
+  return ctx.redirect(notificationsBack(ctx), 'bulk.deleted');
+});
+
+/** 保留当前的筛选状态，操作完回到同一视图 */
+function notificationsBack(ctx: Ctx): string {
+  const params = new URLSearchParams();
+  if (ctx.query.get('filter') === 'unread' || ctx.form?.get('filter') === 'unread') params.set('filter', 'unread');
+  const type = String(ctx.form?.get('type') || ctx.query.get('type') || '');
+  if ((NOTIFICATION_TYPES as readonly string[]).includes(type)) params.set('type', type);
+  const qs = params.toString();
+  return qs ? `/notifications?${qs}` : '/notifications';
+}
 
 /* ------------------------------------------------------------------ 收藏 */
 
@@ -257,18 +317,6 @@ get('/bookmarks', async (ctx) => {
 });
 
 /* ------------------------------------------------------------------ 批量移除 */
-
-/** 从表单里取出选中的主题 id（去重、限量，避免构造超大语句） */
-function selectedIds(ctx: Ctx): number[] {
-  const raw = ctx.form?.getAll('ids') ?? [];
-  const ids = new Set<number>();
-  for (const v of raw) {
-    const n = Number.parseInt(String(v), 10);
-    if (Number.isFinite(n) && n > 0) ids.add(n);
-    if (ids.size >= 200) break;
-  }
-  return [...ids];
-}
 
 post('/bookmarks/bulk', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login?next=/bookmarks');
