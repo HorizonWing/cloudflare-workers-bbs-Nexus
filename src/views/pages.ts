@@ -125,9 +125,15 @@ export function categoryPage(
       </div>
     </div>
     <div class="feed-head">
-      <div class="tabs">
-        <a class="tab ${data.sort === 'latest' ? 'is-active' : ''}" href="/c/${e(c.slug)}">${icon('clock', 15)}${e(ctx.t('home.latest'))}</a>
-        <a class="tab ${data.sort === 'hot' ? 'is-active' : ''}" href="/c/${e(c.slug)}?sort=hot">${icon('fire', 15)}${e(ctx.t('home.hot'))}</a>
+      <div class="feed-head-left">
+        <div class="tabs">
+          <a class="tab ${data.sort === 'latest' ? 'is-active' : ''}" href="/c/${e(c.slug)}">${icon('clock', 15)}${e(ctx.t('home.latest'))}</a>
+          <a class="tab ${data.sort === 'hot' ? 'is-active' : ''}" href="/c/${e(c.slug)}?sort=hot">${icon('fire', 15)}${e(ctx.t('home.hot'))}</a>
+        </div>
+        <div class="feed-subscribe">
+          <a href="/c/${e(c.slug)}/feed.xml" title="${e(ctx.t('feed.subscribeRss'))}">${icon('link', 13)}RSS</a>
+          <a href="/c/${e(c.slug)}/feed.atom" title="${e(ctx.t('feed.subscribeAtom'))}">${icon('link', 13)}Atom</a>
+        </div>
       </div>
       <a class="btn btn-primary btn-sm" href="/new?category=${e(c.slug)}">${icon('plus', 14)}${e(ctx.t('home.newTopic'))}</a>
     </div>
@@ -139,6 +145,7 @@ export function categoryPage(
     title: categoryName(c, ctx.locale),
     description: categoryDesc(c, ctx.locale),
     sidebar: data.sidebar,
+    feed: { rss: `/c/${c.slug}/feed.xml`, atom: `/c/${c.slug}/feed.atom`, title: categoryName(c, ctx.locale) },
   });
 }
 
@@ -885,12 +892,77 @@ export function searchPage(
     totalPages: number;
     mode?: 'fts' | 'like';
     tookMs?: number;
+    categories?: Category[];
+    activeCategory?: string;
+    activeAuthor?: { username: string; name: string } | null;
+    unknownAuthor?: string;
+    range?: string;
+    order?: 'relevance' | 'latest';
   },
 ): string {
   const { q, topics, total, page, totalPages, mode, tookMs } = data;
-  const query = new URLSearchParams();
-  if (q) query.set('q', q);
+  const categories = data.categories || [];
+  const activeCategory = data.activeCategory || '';
+  const activeAuthor = data.activeAuthor || null;
+  const unknownAuthor = data.unknownAuthor || '';
+  const range = data.range || '';
+  const order = data.order || 'relevance';
+  const hasFilter = !!activeCategory || !!activeAuthor || !!range;
+
   const terms = q.split(/\s+/).filter(Boolean);
+
+  /** 构造保留当前筛选条件的链接（翻页 / 切换排序用） */
+  const buildQuery = (overrides: Record<string, string | null> = {}) => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (activeCategory) params.set('c', activeCategory);
+    if (activeAuthor) params.set('u', activeAuthor.username);
+    if (range) params.set('t', range);
+    if (order === 'latest') params.set('sort', 'latest');
+    for (const [key, value] of Object.entries(overrides)) {
+      if (value === null || value === '') params.delete(key);
+      else params.set(key, value);
+    }
+    const qs = params.toString();
+    return qs ? `/search?${qs}` : '/search';
+  };
+
+  const query = new URLSearchParams(buildQuery().split('?')[1] || '');
+
+  const categoryOptions = [
+    `<option value="">${e(ctx.t('search.allCategories'))}</option>`,
+    ...categories.map(
+      (item) =>
+        `<option value="${e(item.slug)}" ${item.slug === activeCategory ? 'selected' : ''}>${e(
+          categoryName(item, ctx.locale),
+        )}</option>`,
+    ),
+  ].join('');
+
+  const rangeOptions: { key: string; label: string }[] = [
+    { key: '', label: ctx.t('search.rangeAny') },
+    { key: 'day', label: ctx.t('search.rangeDay') },
+    { key: 'week', label: ctx.t('search.rangeWeek') },
+    { key: 'month', label: ctx.t('search.rangeMonth') },
+  ];
+
+  const activeChips = [
+    activeCategory
+      ? `<a class="filter-chip" href="${e(buildQuery({ c: null }))}">${e(
+          categoryName(categories.find((c) => c.slug === activeCategory) || { name: activeCategory, name_en: null }, ctx.locale),
+        )}${icon('close', 12)}</a>`
+      : '',
+    activeAuthor
+      ? `<a class="filter-chip" href="${e(buildQuery({ u: null }))}">@${e(activeAuthor.name)}${icon('close', 12)}</a>`
+      : '',
+    range
+      ? `<a class="filter-chip" href="${e(buildQuery({ t: null }))}">${e(
+          rangeOptions.find((item) => item.key === range)?.label || range,
+        )}${icon('close', 12)}</a>`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('');
 
   const body = `<div class="page-head">
       <h1>${e(ctx.t('search.title'))}</h1>
@@ -899,14 +971,48 @@ export function searchPage(
         <input type="search" name="q" value="${e(q)}" placeholder="${e(ctx.t('search.placeholder'))}" autofocus />
         <button class="btn btn-primary" type="submit">${e(ctx.t('nav.search'))}</button>
       </form>
+      <details class="search-filter-toggle" ${hasFilter ? 'open' : ''}>
+        <summary>${icon('settings', 14)}${e(ctx.t('search.filters'))}${hasFilter ? `<span class="filter-badge">${(activeCategory ? 1 : 0) + (activeAuthor ? 1 : 0) + (range ? 1 : 0)}</span>` : ''}</summary>
+        <form class="search-filters" action="/search" method="get">
+          <input type="hidden" name="q" value="${e(q)}" />
+          <label class="filter-field">
+            <span>${e(ctx.t('search.filterCategory'))}</span>
+            <select class="select select-sm" name="c">${categoryOptions}</select>
+          </label>
+          <label class="filter-field">
+            <span>${e(ctx.t('search.filterAuthor'))}</span>
+            <input class="input input-sm" name="u" value="${e(activeAuthor?.username || unknownAuthor)}"
+              placeholder="${e(ctx.t('search.filterAuthorPlaceholder'))}" maxlength="40" />
+          </label>
+          <label class="filter-field">
+            <span>${e(ctx.t('search.filterTime'))}</span>
+            <select class="select select-sm" name="t">
+              ${rangeOptions
+                .map((item) => `<option value="${item.key}" ${item.key === range ? 'selected' : ''}>${e(item.label)}</option>`)
+                .join('')}
+            </select>
+          </label>
+          <label class="filter-field">
+            <span>${e(ctx.t('search.filterSort'))}</span>
+            <select class="select select-sm" name="sort">
+              <option value="relevance" ${order === 'relevance' ? 'selected' : ''}>${e(ctx.t('search.sortRelevance'))}</option>
+              <option value="latest" ${order === 'latest' ? 'selected' : ''}>${e(ctx.t('search.sortLatest'))}</option>
+            </select>
+          </label>
+          <button class="btn btn-outline btn-sm" type="submit">${e(ctx.t('search.apply'))}</button>
+          ${hasFilter ? `<a class="btn btn-ghost btn-sm" href="/search${q ? `?q=${encodeURIComponent(q)}` : ''}">${e(ctx.t('search.reset'))}</a>` : ''}
+        </form>
+      </details>
+      ${unknownAuthor ? `<p class="search-warn">${icon('alert', 13)}${e(ctx.t('search.authorNotFound', { name: unknownAuthor }))}</p>` : ''}
+      ${activeChips ? `<div class="filter-chips">${activeChips}</div>` : ''}
     </div>
     ${
       q
         ? `<p class="search-summary">${e(ctx.t('search.results', { count: total }))}${
             mode === 'fts' && total > 0
-              ? `<span class="search-meta">${icon('sparkles', 12)}${e(ctx.t('search.relevance'))}${
-                  typeof tookMs === 'number' ? ` · ${tookMs}ms` : ''
-                }</span>`
+              ? `<span class="search-meta">${icon('sparkles', 12)}${e(
+                  order === 'latest' ? ctx.t('search.sortedLatest') : ctx.t('search.relevance'),
+                )}${typeof tookMs === 'number' ? ` · ${tookMs}ms` : ''}</span>`
               : ''
           }</p>`
         : ''

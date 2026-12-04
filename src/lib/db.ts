@@ -137,6 +137,40 @@ export async function getTopicRow(env: Env, id: number): Promise<TopicRow | null
   return first<TopicRow>(env, `${TOPIC_SELECT} WHERE t.id = ?`, id);
 }
 
+export interface SearchFilter {
+  /** 板块 id；0 / undefined = 全部板块 */
+  categoryId?: number;
+  /** 只看某个作者的主题（按 author_id 精确匹配） */
+  authorId?: string;
+  /** 只看该时间点之后创建的主题（毫秒时间戳） */
+  since?: number;
+  /** 只看该时间点之前创建的主题 */
+  until?: number;
+}
+
+/** 搜索筛选条件拼成 SQL 片段；无筛选时返回空串 */
+export function searchFilterSql(filter: SearchFilter = {}): { sql: string; params: unknown[] } {
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  if (filter.categoryId) {
+    clauses.push('t.category_id = ?');
+    params.push(filter.categoryId);
+  }
+  if (filter.authorId) {
+    clauses.push('t.author_id = ?');
+    params.push(filter.authorId);
+  }
+  if (filter.since) {
+    clauses.push('t.created_at >= ?');
+    params.push(filter.since);
+  }
+  if (filter.until) {
+    clauses.push('t.created_at < ?');
+    params.push(filter.until);
+  }
+  return { sql: clauses.length ? ` AND ${clauses.join(' AND ')}` : '', params };
+}
+
 /** 按给定 id 顺序批量取主题（搜索结果需要保持相关度顺序） */
 export async function getTopicsByIds(env: Env, ids: number[]): Promise<TopicRow[]> {
   const unique = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];

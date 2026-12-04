@@ -1,7 +1,7 @@
 import type { Ctx } from '../types';
 import type { TopicRow } from '../lib/db';
 import { escapeHtml as e } from '../lib/utils';
-import { emptyState, pagination, topicRow } from './ui';
+import { emptyState, icon, pagination, topicRow } from './ui';
 import { layout } from './layout';
 
 /** 标签云页 */
@@ -26,7 +26,13 @@ export function tagsPage(ctx: Ctx, tags: { name: string; count: number }[]): str
 export function tagPage(ctx: Ctx, tag: string, topics: TopicRow[], page: number, totalPages: number, total: number): string {
   const body = `<div class="page-head page-head-row">
       <div><h1><span class="tag-hash">#</span>${e(tag)}</h1><p>${ctx.t('tags.topicCount', { n: total })}</p></div>
-      <a class="btn btn-outline btn-sm" href="/tags">${e(ctx.t('tags.all'))}</a>
+      <div class="tag-head-actions">
+        <a class="btn btn-outline btn-sm" href="/tags">${e(ctx.t('tags.all'))}</a>
+        <div class="feed-subscribe">
+          <a href="/tags/${encodeURIComponent(tag)}/feed.xml" title="${e(ctx.t('feed.subscribeRss'))}">${icon('link', 12)}RSS</a>
+          <a href="/tags/${encodeURIComponent(tag)}/feed.atom" title="${e(ctx.t('feed.subscribeAtom'))}">${icon('link', 12)}Atom</a>
+        </div>
+      </div>
     </div>
     <div class="topic-list">${
       topics.length ? topics.map((t) => topicRow(ctx, t)).join('') : emptyState(tag, ctx.t('state.empty'))
@@ -37,5 +43,10 @@ export function tagPage(ctx: Ctx, tag: string, topics: TopicRow[], page: number,
     body,
     title: `#${tag}`,
     description: ctx.t('tags.topicCount', { n: total }),
+    feed: {
+      rss: `/tags/${encodeURIComponent(tag)}/feed.xml`,
+      atom: `/tags/${encodeURIComponent(tag)}/feed.atom`,
+      title: `#${tag}`,
+    },
   });
 }

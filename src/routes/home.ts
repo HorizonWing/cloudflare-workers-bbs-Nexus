@@ -3,6 +3,7 @@ import {
   getCategories,
   getCategoryBySlug,
   getTrendingTopics,
+  getUserByUsername,
   hasUsers,
   listTopics,
   stats as fetchStats,
@@ -71,11 +72,42 @@ get('/c/:slug', async (ctx) => {
 get('/search', async (ctx) => {
   const q = (ctx.query.get('q') || '').trim().slice(0, 80);
   const page = parseIntParam(ctx.query.get('page'), 1);
+
+  // 筛选条件：板块 / 作者 / 时间窗 / 排序
+  const categories = await getCategories(ctx.env);
+  const rawCategory = (ctx.query.get('c') || '').trim();
+  const category = rawCategory ? categories.find((item) => item.slug === rawCategory) || null : null;
+  const authorName = (ctx.query.get('u') || '').trim().slice(0, 40);
+  const author = authorName ? await getUserByUsername(ctx.env, authorName) : null;
+  const range = ctx.query.get('t') || '';
+  const now = Date.now();
+  const DAY = 86400000;
+  const since = range === 'day' ? now - DAY : range === 'week' ? now - 7 * DAY : range === 'month' ? now - 30 * DAY : 0;
+  const order = ctx.query.get('sort') === 'latest' ? 'latest' : 'relevance';
+
+  const filter = {
+    categoryId: category?.id,
+    authorId: author?.id,
+    since,
+  };
+
   const result = q
-    ? await searchTopics(ctx.env, q, { page, perPage: 20 })
+    ? await searchTopics(ctx.env, q, { page, perPage: 20, filter, order })
     : { topics: [], total: 0, page: 1, totalPages: 1, mode: 'fts' as const, tookMs: 0 };
 
-  return ctx.html(searchPage(ctx, { q, ...result }));
+  return ctx.html(
+    searchPage(ctx, {
+      q,
+      ...result,
+      categories,
+      activeCategory: category?.slug || '',
+      activeAuthor: author ? { username: author.username, name: author.display_name } : null,
+      // 用户输入了用户名但查不到人时给出提示，而不是静默忽略
+      unknownAuthor: authorName && !author ? authorName : '',
+      range,
+      order,
+    }),
+  );
 });
 
 get('/about', (ctx) => {

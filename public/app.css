@@ -2733,6 +2733,144 @@ html.lightbox-open body {
   margin-bottom: 12px;
 }
 
+/* 搜索筛选栏 */
+.search-filter-toggle {
+  margin-top: 12px;
+}
+.search-filter-toggle > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.search-filter-toggle > summary::-webkit-details-marker {
+  display: none;
+}
+.search-filter-toggle > summary:hover {
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+.filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+.search-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-3);
+  min-width: 0;
+}
+.filter-field .select-sm,
+.filter-field .input-sm {
+  height: 34px;
+  font-size: 13px;
+  padding: 0 10px;
+}
+.filter-field .select-sm {
+  padding-right: 30px;
+  background-position: calc(100% - 16px) 14px, calc(100% - 11px) 14px;
+}
+.filter-field:first-of-type .select-sm {
+  min-width: 132px;
+}
+.filter-field:nth-of-type(2) .input-sm {
+  width: 132px;
+}
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background 0.14s;
+}
+.filter-chip:hover {
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.search-warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--warn);
+}
+
+/* 板块 / 标签页的订阅入口 */
+.feed-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.feed-subscribe {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+}
+.feed-subscribe a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-3);
+  transition: color 0.14s;
+}
+.feed-subscribe a:hover {
+  color: var(--primary-text);
+}
+.tag-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .filter-field,
+  .filter-field .select-sm,
+  .filter-field:nth-of-type(2) .input-sm {
+    width: 100%;
+  }
+}
+
 /* ------------------------------------------------------------------ admin */
 
 .admin-grid {

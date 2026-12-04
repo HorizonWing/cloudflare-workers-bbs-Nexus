@@ -16,6 +16,8 @@ export interface LayoutOptions {
   noindex?: boolean;
   bodyClass?: string;
   wide?: boolean;
+  /** 页面自己的订阅源（板块 / 标签页），不填则只声明全站 feed */
+  feed?: { rss: string; atom: string; title: string };
 }
 
 const C = {
@@ -185,6 +187,13 @@ ${opts.noindex ? '<meta name="robots" content="noindex,nofollow" />' : ''}
 <meta property="og:description" content="${e(desc)}" />
 <link rel="canonical" href="${e(ctx.url.origin + ctx.url.pathname)}" />
 <link rel="alternate" type="application/rss+xml" title="${e(ctx.siteName)}" href="/feed.xml" />
+<link rel="alternate" type="application/atom+xml" title="${e(ctx.siteName)}" href="/feed.atom" />
+${
+  opts.feed
+    ? `<link rel="alternate" type="application/rss+xml" title="${e(opts.feed.title)}" href="${e(opts.feed.rss)}" />
+<link rel="alternate" type="application/atom+xml" title="${e(opts.feed.title)}" href="${e(opts.feed.atom)}" />`
+    : ''
+}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="/app.css" />
 <script>(function(){try{var t=localStorage.getItem('cfbbs-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script>
