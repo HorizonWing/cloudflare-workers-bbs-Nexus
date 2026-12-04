@@ -18,6 +18,19 @@ export interface LayoutOptions {
   wide?: boolean;
   /** 页面自己的订阅源（板块 / 标签页），不填则只声明全站 feed */
   feed?: { rss: string; atom: string; title: string };
+  /** 文章类页面（主题页）：og:type 用 article，并带上发布时间 / 作者 / 首图 */
+  article?: {
+    url: string;
+    publishedAt: number;
+    modifiedAt: number;
+    author?: string;
+    /** 站内绝对路径或完整 URL；仅当页面里真的出现了这张图才传 */
+    image?: string;
+    section?: string;
+    tags?: string[];
+  };
+  /** 结构化数据：由调用方构造并保证与页面内容一致，layout 只负责输出 */
+  jsonLd?: Record<string, unknown>;
 }
 
 const C = {
@@ -185,11 +198,28 @@ export function layout(ctx: Ctx, opts: LayoutOptions): string {
 ${opts.noindex ? '<meta name="robots" content="noindex,nofollow" />' : ''}
 <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)" />
-<meta property="og:type" content="website" />
+<meta property="og:type" content="${opts.article ? 'article' : 'website'}" />
 <meta property="og:site_name" content="${e(ctx.siteName)}" />
 <meta property="og:title" content="${e(title)}" />
 <meta property="og:description" content="${e(desc)}" />
-<link rel="canonical" href="${e(ctx.url.origin + ctx.url.pathname)}" />
+<meta property="og:url" content="${e(opts.article?.url || ctx.url.origin + ctx.url.pathname)}" />
+${
+  opts.article?.image
+    ? `<meta property="og:image" content="${e(opts.article.image)}" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="${e(opts.article.image)}" />`
+    : '<meta name="twitter:card" content="summary" />'
+}
+${
+  opts.article
+    ? `<meta property="article:published_time" content="${new Date(opts.article.publishedAt).toISOString()}" />
+<meta property="article:modified_time" content="${new Date(opts.article.modifiedAt).toISOString()}" />
+${opts.article.author ? `<meta property="article:author" content="${e(opts.article.author)}" />` : ''}
+${opts.article.section ? `<meta property="article:section" content="${e(opts.article.section)}" />` : ''}
+${(opts.article.tags || []).map((tag) => `<meta property="article:tag" content="${e(tag)}" />`).join('\n')}`
+    : ''
+}
+<link rel="canonical" href="${e(opts.article?.url || ctx.url.origin + ctx.url.pathname)}" />
 <link rel="alternate" type="application/rss+xml" title="${e(ctx.siteName)}" href="/feed.xml" />
 <link rel="alternate" type="application/atom+xml" title="${e(ctx.siteName)}" href="/feed.atom" />
 ${
@@ -201,6 +231,12 @@ ${
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="/app.css" />
 <script>(function(){try{var t=localStorage.getItem('cfbbs-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script>
+${
+  opts.jsonLd
+    ? // 序列化后 escape < 防止提前闭合 script（JSON 里本来不该有 HTML）
+      `<script type="application/ld+json">${JSON.stringify(opts.jsonLd).replace(/</g, '\\u003c')}</script>`
+    : ''
+}
 </head>
 <body class="${bodyClass}"${ctx.user ? ' data-auth="1"' : ''}>
 <div id="lbLabels" hidden

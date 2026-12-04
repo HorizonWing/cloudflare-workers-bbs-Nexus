@@ -39,10 +39,13 @@ export function tagPage(ctx: Ctx, tag: string, topics: TopicRow[], page: number,
     }</div>
     ${totalPages > 1 ? `<div class="topic-pager">${pagination(ctx, page, totalPages, `/tags/${encodeURIComponent(tag)}`, new URLSearchParams())}</div>` : ''}`;
 
+  // 标签页的描述要像一句人话，而不是「12 个主题」这种数字碎片
+  const label = `#${tag}`;
   return layout(ctx, {
     body,
-    title: `#${tag}`,
-    description: ctx.t('tags.topicCount', { n: total }),
+    title: `${label} · ${ctx.t('tags.title')}`,
+    description:
+      total > 0 ? ctx.t('tags.pageDesc', { tag, n: total }) : ctx.t('tags.pageDescEmpty', { tag }),
     feed: {
       rss: `/tags/${encodeURIComponent(tag)}/feed.xml`,
       atom: `/tags/${encodeURIComponent(tag)}/feed.atom`,

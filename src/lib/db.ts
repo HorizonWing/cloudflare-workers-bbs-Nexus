@@ -1421,3 +1421,35 @@ export async function pruneUnreferencedUploads(env: Env, keys: string[]): Promis
   }
   return removed;
 }
+
+/* ------------------------------------------------------------------ Feed 专用 */
+
+/** 带首楼正文的主题行：Atom 全文输出需要，单独查询避免给列表页多带一列大字段 */
+export type FeedTopicRow = TopicRow & { opening_content: string | null };
+
+/**
+ * 取最近的主题并附带首楼正文（Markdown 原文）。
+ * 与 listTopics 保持同样的排序语义，只是多 join 一次 posts。
+ */
+export async function listFeedTopics(
+  env: Env,
+  opts: { categoryId?: number; limit?: number } = {},
+): Promise<FeedTopicRow[]> {
+  const limit = Math.min(Math.max(opts.limit ?? 30, 1), 50);
+  const where = opts.categoryId ? 'AND t.category_id = ?' : '';
+  const params: unknown[] = opts.categoryId ? [opts.categoryId, limit] : [limit];
+  return all<FeedTopicRow>(
+    env,
+    `SELECT t.*, c.slug AS category_slug, c.name AS category_name, c.name_en AS category_name_en,
+            c.color AS category_color,
+            u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar,
+            (SELECT p.content FROM posts p WHERE p.topic_id = t.id AND p.position = 1 AND p.is_deleted = 0) AS opening_content
+       FROM topics t
+       JOIN categories c ON c.id = t.category_id
+       JOIN users u ON u.id = t.author_id
+      WHERE t.is_deleted = 0 ${where}
+      ORDER BY t.is_pinned DESC, t.last_post_at DESC
+      LIMIT ?`,
+    ...params,
+  );
+}

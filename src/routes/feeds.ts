@@ -1,6 +1,14 @@
 import type { Ctx } from '../types';
 import { get } from '../router';
-import { getCategories, getCategoryBySlug, listTopics, topicsByTag, type TopicRow } from '../lib/db';
+import {
+  getCategories,
+  getCategoryBySlug,
+  listFeedTopics,
+  listTopics,
+  topicsByTag,
+  type FeedTopicRow,
+  type TopicRow,
+} from '../lib/db';
 import { categoryName, siteTagline } from '../lib/i18n';
 
 function xmlEscape(input: string): string {
@@ -66,7 +74,7 @@ ${entries}
 </rss>`;
 }
 
-function atom(items: TopicRow[], info: FeedInfo, origin: string, locale: string): string {
+function atom(items: FeedTopicRow[], info: FeedInfo, origin: string, locale: string): string {
   const latest = items.length ? Math.max(...items.map((t) => t.last_post_at)) : Date.now();
   const entries = items
     .map(
@@ -77,7 +85,13 @@ function atom(items: TopicRow[], info: FeedInfo, origin: string, locale: string)
     <published>${new Date(t.created_at).toISOString()}</published>
     <updated>${new Date(t.last_post_at).toISOString()}</updated>
     <author><name>${xmlEscape(t.author_name)}</name><uri>${origin}/u/${encodeURIComponent(t.author_username)}</uri></author>
-    <summary type="text">${xmlEscape(t.excerpt || '')}</summary>
+    <summary type="text">${xmlEscape(t.excerpt || '')}</summary>${
+      // 有正文就给全文；超过 20k 字符的极长帖交给读者点进原文，避免 feed 变成几 MB
+      t.opening_content && t.opening_content.length <= 20000
+        ? `
+    <content type="text">${xmlEscape(t.opening_content)}</content>`
+        : ''
+    }
   </entry>`,
     )
     .join('\n');
@@ -96,7 +110,7 @@ ${entries}
 </feed>`;
 }
 
-function renderFeed(kind: 'rss' | 'atom', items: TopicRow[], info: FeedInfo, ctx: Ctx): Response {
+function renderFeed(kind: 'rss' | 'atom', items: any[], info: FeedInfo, ctx: Ctx): Response {
   const body = kind === 'rss' ? rss(items, info, ctx.url.origin, ctx.locale) : atom(items, info, ctx.url.origin, ctx.locale);
   return feedResponse(body, kind);
 }
@@ -114,7 +128,7 @@ function siteInfo(ctx: Ctx, kind: 'rss' | 'atom'): FeedInfo {
 }
 
 async function siteFeed(ctx: Ctx, kind: 'rss' | 'atom'): Promise<Response> {
-  const { topics } = await listTopics(ctx.env, { sort: 'latest', perPage: 30 });
+  const topics = await listFeedTopics(ctx.env, { limit: 30 });
   return renderFeed(kind, topics, siteInfo(ctx, kind), ctx);
 }
 
@@ -127,7 +141,7 @@ async function categoryFeed(ctx: Ctx, kind: 'rss' | 'atom'): Promise<Response> {
   const category = await getCategoryBySlug(ctx.env, ctx.params.slug);
   if (!category) return new Response('Not Found', { status: 404 });
 
-  const { topics } = await listTopics(ctx.env, { categoryId: category.id, sort: 'latest', perPage: 30 });
+  const topics = await listFeedTopics(ctx.env, { categoryId: category.id, limit: 30 });
   const name = categoryName(category, ctx.locale);
   const info: FeedInfo = {
     title: `${ctx.siteName} · ${name}`,

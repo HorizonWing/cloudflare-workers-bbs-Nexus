@@ -2,12 +2,13 @@ import type { Ctx, PostRow, TopicRow } from '../types';
 import type { Category, Topic, User } from '../lib/types';
 import type { EditablePost, NotificationRow, DraftRow } from '../lib/db';
 import { categoryDesc, categoryName, formatDate, formatDateTime, formatRelative } from '../lib/i18n';
-import { escapeHtml as e } from '../lib/utils';
+import { escapeHtml as e, plainText } from '../lib/utils';
 import { avatar, catChip, csrfField, emptyState, icon, pagination, roleBadge, topicRow } from './ui';
 import { layout } from './layout';
 import { enabledProviders } from '../lib/oauth';
 import { imgbedEnabled } from '../lib/imgbed';
 import { normalizeHeadingLevels } from '../lib/markdown';
+import { extractMediaKeys } from '../lib/uploads';
 import { mailConfigured } from '../lib/mail';
 import { verificationRequired } from '../lib/emailverify';
 
@@ -66,7 +67,14 @@ export function homePage(
   <div class="topic-list">${list}</div>
   ${pagination(ctx, data.page, data.totalPages, '/', new URLSearchParams(data.sort !== 'latest' ? { sort: data.sort } : {}))}`;
 
-  return layout(ctx, { body, sidebar: data.sidebar, title: undefined, active: data.sort === 'hot' ? 'hot' : 'home' });
+  // 首页 description 用「站名 · 标语」这种自然一句，而不是空或标题重复
+  return layout(ctx, {
+    body,
+    sidebar: data.sidebar,
+    title: undefined,
+    description: ctx.t('seo.homeDesc', { site: ctx.siteName }),
+    active: data.sort === 'hot' ? 'hot' : 'home',
+  });
 }
 
 /* ------------------------------------------------------------------ 板块页 */
@@ -158,12 +166,14 @@ export function categoryPage(
     <div class="topic-list">${list}</div>
     ${pagination(ctx, data.page, data.totalPages, `/c/${c.slug}`, new URLSearchParams(data.sort !== 'latest' ? { sort: data.sort } : {}))}`;
 
+  // 标题带板块名；描述优先用板块自己的简介，没有就给一句自然的通用描述
+  const categoryLabel = categoryName(c, ctx.locale);
   return layout(ctx, {
     body,
-    title: categoryName(c, ctx.locale),
-    description: categoryDesc(c, ctx.locale),
+    title: `${categoryLabel} · ${ctx.t('nav.categories')}`,
+    description: categoryDesc(c, ctx.locale) || ctx.t('seo.categoryDesc', { name: categoryLabel, n: c.topic_count }),
     sidebar: data.sidebar,
-    feed: { rss: `/c/${c.slug}/feed.xml`, atom: `/c/${c.slug}/feed.atom`, title: categoryName(c, ctx.locale) },
+    feed: { rss: `/c/${c.slug}/feed.xml`, atom: `/c/${c.slug}/feed.atom`, title: categoryLabel },
   });
 }
 
@@ -292,12 +302,78 @@ export function topicPage(
       ${composer}
     </div>`;
 
+  // ------------------------------------------------------------------
+  // SEO：以下数据全部取自本次渲染用的真实数据（作者、首楼、回复、图片），
+  // 不做任何拼接或估算；拿不到就不输出对应字段，宁缺勿假。
+  // ------------------------------------------------------------------
+  const pageUrl = `${ctx.url.origin}/t/${topic.id}`;
+  const opener = posts.find((p) => p.position === 1);
+  const plainBody = opener ? plainText(opener.content || '') : topic.excerpt || '';
+  // 首楼正文里出现的第一张站内图片作为分享图（没有就不加 og:image）
+  const firstImageKey = opener ? extractMediaKeys(opener.content || '')[0] : undefined;
+  const shareImage = firstImageKey ? `${ctx.url.origin}/media/${firstImageKey}` : undefined;
+
+  const authorUrl = `${ctx.url.origin}/u/${topic.author_username}`;
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'DiscussionForumPosting',
+    headline: topic.title,
+    url: pageUrl,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
+    datePublished: new Date(topic.created_at).toISOString(),
+    dateModified: new Date(topic.last_post_at).toISOString(),
+    author: { '@type': 'Person', name: topic.author_name, url: authorUrl },
+    text: plainBody,
+    ...(shareImage ? { image: shareImage } : {}),
+    ...(topic.tags
+      ? { keywords: topic.tags.split(',').map((t) => t.trim()).filter(Boolean).join(',') }
+      : {}),
+    interactionStatistic: [
+      {
+        '@type': 'InteractionCounter',
+        interactionType: 'https://schema.org/CommentAction',
+        userInteractionCount: Math.max(topic.reply_count, 0),
+      },
+      {
+        '@type': 'InteractionCounter',
+        interactionType: 'https://schema.org/LikeAction',
+        userInteractionCount: Math.max(topic.like_count, 0),
+      },
+    ],
+    // 只取当前页的真实回复，且必须带作者与时间；不编造正文
+    comment: posts
+      .filter((p) => p.position > 1 && p.author_name)
+      .map((p) => ({
+        '@type': 'Comment',
+        author: {
+          '@type': 'Person',
+          name: p.author_name,
+          url: `${ctx.url.origin}/u/${p.author_username}`,
+        },
+        dateCreated: new Date(p.created_at).toISOString(),
+        text: plainText(p.content || ''),
+      })),
+  };
+
   return layout(ctx, {
     body,
     title: topic.title,
     description: topic.excerpt || undefined,
     sidebar: data.sidebar,
     noindex: topic.is_deleted === 1,
+    article: {
+      url: pageUrl,
+      publishedAt: topic.created_at,
+      modifiedAt: topic.last_post_at,
+      author: topic.author_name,
+      section: categoryName({ name: topic.category_name, name_en: topic.category_name_en }, ctx.locale),
+      tags: (topic.tags || '')
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      image: shareImage,
+    },
+    jsonLd,
   });
 }
 

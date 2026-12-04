@@ -153,14 +153,19 @@ export function slugify(input: string): string {
   return s.slice(0, 60) || 'topic';
 }
 
-export function excerptOf(markdown: string, length = 180): string {
-  const plain = markdown
+/** Markdown → 纯文本（不截断、不加省略号），结构化数据与 meta 用这个 */
+export function plainText(markdown: string): string {
+  return markdown
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[#>*_~`\-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function excerptOf(markdown: string, length = 180): string {
+  const plain = plainText(markdown);
   return plain.length > length ? plain.slice(0, length) + '…' : plain;
 }
 
