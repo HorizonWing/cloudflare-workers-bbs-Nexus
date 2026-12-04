@@ -121,3 +121,173 @@ export function imageSize(bytes: Uint8Array, mime: string): { width: number; hei
   }
   return null;
 }
+
+/* ------------------------------------------------------------------ EXIF 剥离 */
+
+/**
+ * 移除图片里的元数据（EXIF / XMP / GPS / 注释）。
+ *
+ * 手机拍的照片常带拍摄地点、设备型号甚至序列号，直接公开是对上传者的隐私泄露。
+ * 这里只做「丢段 / 丢块」，不重新编码像素：
+ *   - JPEG：按 marker 遍历，丢掉 APPn（除了 JFIF 的 APP0 和 ICC 的 APP2 —— 丢了会变色）
+ *     以及 COM 注释段；像素数据原样保留，所以画质无损。
+ *   - PNG：丢掉 eXIf / tEXt / zTXt / iTXt，保留 IHDR/IDAT/PLTE/tRNS 等渲染必需块。
+ *   - WebP：丢掉 EXIF / XMP 块。
+ *   - GIF：本来就没有 EXIF，原样返回。
+ *
+ * 不引第三方库：解析只需要读段的长度，几十行就够了，也避免把 wasm 打进 Worker。
+ */
+export function stripImageMetadata(bytes: Uint8Array, mime: string): Uint8Array {
+  try {
+    if (mime === 'image/jpeg') return stripJpeg(bytes);
+    if (mime === 'image/png') return stripPng(bytes);
+    if (mime === 'image/webp') return stripWebp(bytes);
+  } catch {
+    // 解析失败就返回原图，宁可带元数据也不要让上传失败
+  }
+  return bytes;
+}
+
+/** JPEG：保留 SOI + 除 APPn(1..15)/COM 以外的段 + 扫描数据 */
+function stripJpeg(bytes: Uint8Array): Uint8Array {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
+
+  const chunks: Uint8Array[] = [bytes.subarray(0, 2)]; // SOI
+  let i = 2;
+  let removed = 0;
+
+  while (i + 3 < bytes.length) {
+    if (bytes[i] !== 0xff) break; // 不是段结构，原样收尾
+    const marker = bytes[i + 1];
+    // 无长度的标记（RSTn / TEM / 填充的 0xFF）
+    if (marker === 0xff) {
+      i++;
+      continue;
+    }
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      chunks.push(bytes.subarray(i, i + 2));
+      i += 2;
+      continue;
+    }
+    // SOS 之后是压缩数据，直接连同剩余全部内容收尾
+    if (marker === 0xda) {
+      chunks.push(bytes.subarray(i));
+      i = bytes.length;
+      break;
+    }
+
+    const len = (bytes[i + 2] << 8) | bytes[i + 3];
+    if (len < 2) break;
+    const segEnd = i + 2 + len;
+    if (segEnd > bytes.length) break;
+
+    // APP1(EXIF/XMP) / APP3..APP15 / COM 一律丢弃；APP0(JFIF) 与 APP2(ICC) 保留
+    const isApp = marker >= 0xe0 && marker <= 0xef;
+    const keep = marker === 0xfe ? false : !isApp || marker === 0xe0 || marker === 0xe2;
+    if (keep) chunks.push(bytes.subarray(i, segEnd));
+    else removed++;
+    i = segEnd;
+  }
+
+  if (!removed) return bytes;
+  return concatChunks(chunks);
+}
+
+/** PNG：丢弃 eXIf / tEXt / zTXt / iTXt 块 */
+function stripPng(bytes: Uint8Array): Uint8Array {
+  if (bytes.length < 8) return bytes;
+  const chunks: Uint8Array[] = [bytes.subarray(0, 8)]; // 签名
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let i = 8;
+  let removed = 0;
+
+  while (i + 12 <= bytes.length) {
+    const len = view.getUint32(i);
+    const typeEnd = i + 8;
+    if (typeEnd > bytes.length) break;
+    const type = String.fromCharCode(bytes[i + 4], bytes[i + 5], bytes[i + 6], bytes[i + 7]);
+    const total = 12 + len;
+    if (i + total > bytes.length) break;
+
+    const drop = type === 'eXIf' || type === 'tEXt' || type === 'zTXt' || type === 'iTXt';
+    if (drop) removed++;
+    else chunks.push(bytes.subarray(i, i + total));
+
+    i += total;
+    if (type === 'IEND') break;
+  }
+
+  if (!removed) return bytes;
+  return concatChunks(chunks);
+}
+
+/** WebP：RIFF 容器里丢掉 EXIF / XMP 块，并修正文件头长度 */
+function stripWebp(bytes: Uint8Array): Uint8Array {
+  if (bytes.length < 12) return bytes;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const keep: Uint8Array[] = [];
+  let i = 12; // 跳过 RIFF....WEBP
+  let removed = 0;
+
+  while (i + 8 <= bytes.length) {
+    const fourcc = String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+    const size = view.getUint32(i + 4, true);
+    const padded = size + (size & 1);
+    const end = i + 8 + padded;
+    if (end > bytes.length) break;
+    if (fourcc === 'EXIF' || fourcc === 'XMP ') removed++;
+    else keep.push(bytes.subarray(i, end));
+    i = end;
+  }
+
+  if (!removed) return bytes;
+
+  const body = concatChunks(keep);
+  const out = new Uint8Array(12 + body.length);
+  out.set(bytes.subarray(0, 4), 0); // 'RIFF'
+  new DataView(out.buffer).setUint32(4, 4 + body.length, true); // 文件长度 - 8
+  out.set(bytes.subarray(8, 12), 8); // 'WEBP'
+  out.set(body, 12);
+  return out;
+}
+
+function concatChunks(chunks: Uint8Array[]): Uint8Array {
+  const total = chunks.reduce((n, c) => n + c.length, 0);
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.length;
+  }
+  return out;
+}
+
+/** 判断是否还残留 EXIF（用于测试与排查，不参与上传逻辑） */
+export function hasExif(bytes: Uint8Array, mime: string): boolean {
+  if (mime === 'image/jpeg') return indexOfAscii(bytes, 'Exif') >= 0;
+  if (mime === 'image/png') return indexOfAscii(bytes, 'eXIf') >= 0;
+  if (mime === 'image/webp') return indexOfAscii(bytes, 'EXIF') >= 0;
+  return false;
+}
+
+function indexOfAscii(bytes: Uint8Array, needle: string): number {
+  const target = Array.from(needle, (c) => c.charCodeAt(0));
+  outer: for (let i = 0; i <= bytes.length - target.length; i++) {
+    for (let j = 0; j < target.length; j++) {
+      if (bytes[i + j] !== target[j]) continue outer;
+    }
+    return i;
+  }
+  return -1;
+}
+
+/* ------------------------------------------------------------------ 单帖图片上限 */
+
+/** 一个帖子（主题首楼或回复）最多引用几张图片 */
+export const MAX_IMAGES_PER_POST = 10;
+
+/** 统计 Markdown 里的图片数量（含站内 /media 与外部链接） */
+export function countMarkdownImages(markdown: string): number {
+  const re = /!\[[^\]]*\]\([^)\s]+\)/g;
+  return (markdown.match(re) || []).length;
+}

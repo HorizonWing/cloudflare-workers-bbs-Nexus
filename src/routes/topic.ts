@@ -24,6 +24,7 @@ import { composePage, editPage, errorPage, topicPage } from '../views/pages';
 import { parseIntParam } from '../lib/utils';
 import { isStaff } from '../lib/auth';
 import { needsEmailVerification } from '../lib/emailverify';
+import { MAX_IMAGES_PER_POST, countMarkdownImages } from '../lib/uploads';
 
 const POSTS_PER_PAGE = 15;
 
@@ -126,6 +127,7 @@ post('/new', async (ctx) => {
 
   if (title.length < 4 || title.length > 120) return back(ctx.t('compose.errorTitle'));
   if (content.length < 10 || content.length > 20000) return back(ctx.t('compose.errorContent'));
+  if (countMarkdownImages(content) > MAX_IMAGES_PER_POST) return back(ctx.t('compose.errorImages'));
 
   const tags = rawTags
     .split(/[,，\s]+/)
@@ -168,6 +170,7 @@ post('/t/:id/reply', async (ctx) => {
 
   const content = String(ctx.form?.get('content') || '').trim().slice(0, 20000);
   if (content.length < 2) return ctx.redirect(`/t/${id}`, 'compose.errorContent', 'error');
+  if (countMarkdownImages(content) > MAX_IMAGES_PER_POST) return ctx.redirect(`/t/${id}`, 'compose.errorImages', 'error');
 
   const replyToRaw = String(ctx.form?.get('reply_to') || '');
   const replyTo = Number.parseInt(replyToRaw, 10);
@@ -255,6 +258,7 @@ post('/post/:id/edit', async (ctx) => {
   };
 
   if (isOp ? content.length < 10 : content.length < 2) return back(ctx.t('compose.errorContent'));
+  if (countMarkdownImages(content) > MAX_IMAGES_PER_POST) return back(ctx.t('compose.errorImages'));
 
   let title: string | undefined;
   let tags: string[] | undefined;

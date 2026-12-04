@@ -19,6 +19,7 @@ import { dispatch } from './router';
 import { guardRequest, tooManyRequests } from './lib/botguard';
 import { errorPage } from './views/pages';
 import { serveMedia } from './routes/media';
+import { cleanupOrphanUploads } from './lib/cleanup';
 
 // 路由注册（副作用导入）
 import './routes/home';
@@ -132,6 +133,15 @@ async function buildContext(req: Request, env: Env, exec: ExecutionContext, para
 }
 
 export default {
+  /** 每日 cron：清理 R2 里没有数据库记录的孤儿对象 */
+  async scheduled(_event: ScheduledController, env: Env, exec: ExecutionContext): Promise<void> {
+    exec.waitUntil(
+      cleanupOrphanUploads(env)
+        .then((r) => console.log('orphan_cleanup', JSON.stringify(r)))
+        .catch((err) => console.error('orphan_cleanup_failed', err)),
+    );
+  },
+
   async fetch(req: Request, env: Env, exec: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';

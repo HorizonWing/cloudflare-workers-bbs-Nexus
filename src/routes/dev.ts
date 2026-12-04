@@ -33,3 +33,17 @@ get('/dev/login/:username', async (ctx) => {
   const cookie = await createSessionCookie(user, ctx.env.SESSION_SECRET, secure);
   return new Response(null, { status: 302, headers: { location: next, 'set-cookie': cookie, 'cache-control': 'no-store' } });
 });
+
+/**
+ * 仅本地开发：手动触发一次 R2 孤儿清理，验证 cron 逻辑而不必等到凌晨。
+ * 与 DEV_LOGIN 同样的开关，线上为 404。
+ */
+get('/dev/cleanup-uploads', async (ctx) => {
+  if (ctx.env.DEV_LOGIN !== '1') return ctx.html('Not Found', 404);
+  const { cleanupOrphanUploads } = await import('../lib/cleanup');
+  // ?ageMs=0 表示「所有对象都算旧」，方便本地验证删除分支
+  const raw = Number.parseInt(ctx.query.get('ageMs') || '', 10);
+  const ageMs = Number.isFinite(raw) && raw >= 0 ? raw : undefined;
+  const result = await cleanupOrphanUploads(ctx.env, ageMs);
+  return ctx.json({ ok: true, ...result });
+});

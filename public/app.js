@@ -646,9 +646,20 @@
     return map[data.error] || '上传失败 / Upload failed';
   }
 
+  // 单帖图片上限，与服务端 MAX_IMAGES_PER_POST 保持一致
+  var MAX_IMAGES_PER_POST = 10;
+
+  function countImages(el) {
+    return (el.value.match(/!\[[^\]]*\]\([^)\s]+\)/g) || []).length;
+  }
+
   function uploadOne(file, el) {
     if (!/^image\//.test(file.type || '')) {
       toast('仅支持图片 / Images only', 'error');
+      return Promise.resolve();
+    }
+    if (countImages(el) >= MAX_IMAGES_PER_POST) {
+      toast('一篇内容最多 ' + MAX_IMAGES_PER_POST + ' 张图片 / At most ' + MAX_IMAGES_PER_POST + ' images per post', 'error');
       return Promise.resolve();
     }
     if (file.size > IMG_MAX_MB * 1024 * 1024) {

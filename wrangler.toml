@@ -64,6 +64,11 @@ name = "RL_SEARCH"
 namespace_id = "1003"
 simple = { limit = 10, period = 60 }
 
+# 每天 03:17 UTC 清理 R2 里没有数据库记录、且已存在超过 7 天的对象
+# （上传成功后写库失败、或帖子/草稿被删后留下的孤儿文件）
+[triggers]
+crons = ["17 3 * * *"]
+
 [observability]
 enabled = true
 

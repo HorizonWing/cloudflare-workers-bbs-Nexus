@@ -18,6 +18,7 @@ import {
   imageSize,
   makeObjectKey,
   sniffImageType,
+  stripImageMetadata,
   uploadsEnabled,
 } from '../lib/uploads';
 import { renderMarkdown } from '../lib/markdown';
@@ -226,11 +227,14 @@ async function uploadToR2(ctx: Ctx, file: File, maxBytes: number, maxMb: number)
     return ctx.json({ ok: false, error: 'bad_type' }, 415);
   }
 
+  // 隐私：手机照片常带 EXIF / GPS。丢段不重编码，像素与画质不受影响
+  const cleaned = stripImageMetadata(buf, mime);
+
   const key = makeObjectKey(ALLOWED_IMAGE_TYPES[mime]);
-  const size = imageSize(buf, mime);
+  const size = imageSize(cleaned, mime);
 
   try {
-    await ctx.env.UPLOADS!.put(key, buf, {
+    await ctx.env.UPLOADS!.put(key, cleaned, {
       httpMetadata: { contentType: mime, cacheControl: 'public, max-age=31536000, immutable' },
     });
   } catch (err) {
@@ -243,7 +247,7 @@ async function uploadToR2(ctx: Ctx, file: File, maxBytes: number, maxMb: number)
     uploaderId: uploader.id,
     filename: file.name || '',
     mime,
-    bytes: buf.byteLength,
+    bytes: cleaned.byteLength,
     width: size?.width ?? null,
     height: size?.height ?? null,
   });
