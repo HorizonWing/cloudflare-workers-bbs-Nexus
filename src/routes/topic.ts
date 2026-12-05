@@ -26,7 +26,7 @@ import {
 import { isMuted } from '../lib/db';
 import { buildSidebar } from '../views/layout';
 import { composePage, editPage, errorPage, topicPage } from '../views/pages';
-import { parseIntParam, permanentRedirectResponse, topicPath, topicPathById, topicSlugOf } from '../lib/utils';
+import { parseIntParam, permanentRedirectResponse, topicPath } from '../lib/utils';
 import { isStaff } from '../lib/auth';
 import { needsEmailVerification } from '../lib/emailverify';
 import { MAX_IMAGES_PER_POST, countMarkdownImages, extractMediaKeys } from '../lib/uploads';
@@ -44,20 +44,16 @@ get('/t/:id', async (ctx) => {
   const topic = await getTopicRow(ctx.env, id);
   if (!topic || topic.is_deleted) return ctx.html(errorPage(ctx, 404), 404);
 
-  // 老地址 /t/1 收敛到规范地址 /topics/1/标题-slug，分页与排序参数原样带走。
-  // 目标带标题 slug，标题改了会指向新地址，所以不缓存这条 301。
-  return permanentRedirectResponse(canonicalTopicUrl(ctx.url, topic));
+  // 老地址 /t/1 收敛到规范地址 /topics/1，分页与排序参数原样带走
+  return permanentRedirectResponse(canonicalTopicUrl(ctx.url, id));
 });
 
 /* ------------------------------------------------------------------ 主题详情 */
 
-/**
- * 规范地址：/topics/{id}/{slug}，带上原有的查询串（sort / page）。
- * slug 只是可读性装饰，写错或过期都不影响定位，统一 301 到正确的那个。
- */
-function canonicalTopicUrl(url: URL, topic: { id: number; slug?: string | null; title?: string | null }): string {
+/** 规范地址带原查询串（sort / page），旧地址跳转时一律保留 */
+function canonicalTopicUrl(url: URL, id: number): string {
   const qs = url.searchParams.toString();
-  return topicPath(topic) + (qs ? `?${qs}` : '');
+  return topicPath({ id }) + (qs ? `?${qs}` : '');
 }
 
 async function renderTopicPage(ctx: Ctx, topic: TopicRow): Promise<Response> {
@@ -111,29 +107,23 @@ async function renderTopicPage(ctx: Ctx, topic: TopicRow): Promise<Response> {
   );
 }
 
+// 上一版 /topics/1/xxx 已被搜索引擎和分享链接收走，收敛到 /topics/1
 get('/topics/:id/:slug', async (ctx) => {
   const id = parseIntParam(ctx.params.id, 0);
   if (!id) return ctx.html(errorPage(ctx, 404), 404);
 
   const topic = await getTopicRow(ctx.env, id);
   if (!topic || topic.is_deleted) return ctx.html(errorPage(ctx, 404), 404);
-
-  // slug 与当前标题不一致（改过标题、手输错）：301 到规范地址，避免同一主题多个 URL。
-  // 不缓存：旧 slug 与现 slug 可能互相跳（标题改回去时），缓存会锁死成回环。
-  if ((ctx.params.slug || '') !== topicSlugOf(topic)) {
-    return permanentRedirectResponse(canonicalTopicUrl(ctx.url, topic));
-  }
-  return renderTopicPage(ctx, topic);
+  return permanentRedirectResponse(canonicalTopicUrl(ctx.url, id));
 });
 
-// 少一段 slug 的 /topics/1 同样收敛，避免两套地址并存
 get('/topics/:id', async (ctx) => {
   const id = parseIntParam(ctx.params.id, 0);
   if (!id) return ctx.html(errorPage(ctx, 404), 404);
 
   const topic = await getTopicRow(ctx.env, id);
   if (!topic || topic.is_deleted) return ctx.html(errorPage(ctx, 404), 404);
-  return permanentRedirectResponse(canonicalTopicUrl(ctx.url, topic));
+  return renderTopicPage(ctx, topic);
 });
 
 get('/new', async (ctx) => {
@@ -212,12 +202,12 @@ post('/new', async (ctx) => {
   // 关注该板块的成员：按 3 小时窗口限频，避免大板块刷屏
   await notifyCategoryFollowers(ctx.env, { categoryId: category.id, topicId, authorId: ctx.user.id });
 
-  return ctx.redirect(topic ? topicPath(topic) : topicPathById(topicId, title), 'compose.success');
+  return ctx.redirect(topicPath({ id: topicId }), 'compose.success');
 });
 
 async function replyHandler(ctx: Ctx): Promise<Response> {
   const id = parseIntParam(ctx.params.id, 0);
-  if (!ctx.user) return ctx.redirect(`/login?next=${topicPathById(id)}`);
+  if (!ctx.user) return ctx.redirect(`/login?next=${topicPath({ id })}`);
   if (!canWrite(ctx)) return ctx.html(errorPage(ctx, 403, ctx.t('auth.banned')), 403);
 
   const topic = await getTopic(ctx.env, id);
@@ -346,9 +336,8 @@ post('/post/:id/edit', async (ctx) => {
   if (removedKeys.length) {
     ctx.exec.waitUntil(pruneUnreferencedUploads(ctx.env, removedKeys).catch(() => undefined));
   }
-  // 首楼改标题会重算 slug，跳转时带上新的规范地址
-  const editedTopic = await getTopic(ctx.env, result.topicId);
-  const editBack = editedTopic ? topicPath(editedTopic) : topicPathById(result.topicId);
+  // 改标题不再影响 URL（规范地址只用 id），这里不需要再取一次主题
+  const editBack = topicPath({ id: result.topicId });
   return ctx.redirect(`${editBack}?page=${pageOfPosition(result.position)}#p${postId}`, 'topic.editSuccess');
 });
 

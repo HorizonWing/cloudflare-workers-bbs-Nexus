@@ -2,7 +2,7 @@ import type { Ctx, PostRow, TopicRow } from '../types';
 import type { Category, Topic, User } from '../lib/types';
 import type { EditablePost, NotificationRow, DraftRow } from '../lib/db';
 import { categoryDesc, categoryName, formatDate, formatDateTime, formatRelative } from '../lib/i18n';
-import { escapeHtml as e, plainText, topicPath, topicPathById } from '../lib/utils';
+import { escapeHtml as e, plainText, topicPath } from '../lib/utils';
 import { avatar, catChip, csrfField, emptyState, icon, pagination, roleBadge, topicRow } from './ui';
 import { layout } from './layout';
 import { enabledProviders } from '../lib/oauth';
@@ -827,7 +827,7 @@ export function editPage(
   const content = draft?.content ?? post.content;
   const title = draft?.title ?? post.topic_title;
   const tags = draft?.tags ?? post.topic_tags ?? '';
-  const backHref = `${topicPathById(post.topic_id, post.topic_title, post.topic_slug)}#p${post.id}`;
+  const backHref = `${topicPath({ id: post.topic_id })}#p${post.id}`;
 
   const tools = `<div class="composer-tools">
       ${
@@ -1492,7 +1492,7 @@ export function draftsPage(ctx: Ctx, drafts: DraftRow[]): string {
   /** 继续编辑的目标地址：新主题→/new，回复→主题页锚点，编辑→编辑页 */
   const continueHref = (d: DraftRow): string => {
     if (d.kind === 'edit' && d.post_id) return `/post/${d.post_id}/edit`;
-    if (d.kind === 'reply' && d.topic_id) return topicPathById(d.topic_id, d.topic_title, d.topic_slug);
+    if (d.kind === 'reply' && d.topic_id) return topicPath({ id: d.topic_id });
     return '/new';
   };
 
@@ -1511,7 +1511,7 @@ export function draftsPage(ctx: Ctx, drafts: DraftRow[]): string {
             <span class="pill pill-draft">${e(kindLabel(d.kind))}</span>
             ${
               d.topic_title && d.kind !== 'new'
-                ? `<a class="draft-topic" href="${topicPathById(d.topic_id!, d.topic_title, d.topic_slug)}">#${d.topic_id}</a>`
+                ? `<a class="draft-topic" href="${topicPath({ id: d.topic_id! })}">#${d.topic_id}</a>`
                 : ''
             }
             <span class="draft-time">${e(formatRelative(d.updated_at, ctx.locale, ctx.t))}</span>

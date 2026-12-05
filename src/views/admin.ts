@@ -2,7 +2,7 @@ import type { Ctx } from '../types';
 import type { Category, User } from '../lib/types';
 import { formatDate, formatDateTime, formatRelative } from '../lib/i18n';
 import { isMuted } from '../lib/db';
-import { escapeHtml as e, excerptOf, topicPathById } from '../lib/utils';
+import { escapeHtml as e, excerptOf, topicPath } from '../lib/utils';
 import { avatar, csrfField, emptyState, icon, pagination, roleBadge } from './ui';
 import { layout } from './layout';
 
@@ -49,7 +49,7 @@ export function adminOverview(
     stats: { users: number; topics: number; posts: number; likes: number; online: number; newUsers: number };
     pending: number;
     recentUsers: User[];
-    recentTopics: { id: number; title: string; slug?: string | null; created_at: number; author_name: string }[];
+    recentTopics: { id: number; title: string; created_at: number; author_name: string }[];
   },
 ): string {
   const card = (label: string, value: number | string, iconName: string, hint?: string) =>
@@ -87,7 +87,7 @@ export function adminOverview(
         <div class="user-rows">
           ${data.recentTopics
             .map(
-              (t) => `<a class="user-row" href="${topicPathById(t.id, t.title, t.slug)}">
+              (t) => `<a class="user-row" href="${topicPath({ id: t.id })}">
                 <div class="user-row-info"><strong>${e(t.title)}</strong><span>${e(t.author_name)}</span></div>
                 <span class="user-row-time">${e(formatDate(t.created_at, ctx.locale))}</span>
               </a>`,
@@ -206,7 +206,6 @@ export interface AdminTopicRow {
   is_locked: number;
   is_featured: number;
   is_deleted: number;
-  slug?: string | null;
   reply_count: number;
   like_count: number;
   views: number;
@@ -272,7 +271,7 @@ export function adminTopics(
       ].join('');
       return `<article class="admin-row">
         <div class="admin-row-main">
-          <a class="admin-row-title" href="${topicPathById(t.id, t.title, t.slug)}">${e(t.title)}</a>
+          <a class="admin-row-title" href="${topicPath({ id: t.id })}">${e(t.title)}</a>
           <div class="admin-row-meta">
             <a href="/u/${e(t.author_username)}">${e(t.author_name)}</a>
             <span class="meta-dot">·</span>
@@ -303,7 +302,7 @@ export function adminTopics(
             ${avatar({ name: p.author_name, username: p.author_username, url: p.author_avatar, size: 26 })}
             <a href="/u/${e(p.author_username)}"><strong>${e(p.author_name)}</strong></a>
             <span class="meta-dot">·</span>
-            <a href="${topicPathById(p.topic_id, p.topic_title, p.topic_slug)}#p${p.id}">${e(ctx.t('admin.inTopic', { id: p.topic_id }))}</a>
+            <a href="${topicPath({ id: p.topic_id })}#p${p.id}">${e(ctx.t('admin.inTopic', { id: p.topic_id }))}</a>
             <span class="meta-dot">·</span>
             <time datetime="${new Date(p.created_at).toISOString()}">${e(formatRelative(p.created_at, ctx.locale, ctx.t))}</time>
             ${p.is_deleted ? `<span class="badge badge-danger">${e(ctx.t('admin.statusDeleted'))}</span>` : ''}
@@ -498,7 +497,6 @@ export function adminReports(
     reporter_username: string;
     topic_id: number | null;
     topic_title: string | null;
-    topic_slug?: string | null;
   }[],
 ): string {
   const statusLabel = (s: string) =>
@@ -528,7 +526,7 @@ export function adminReports(
                     ${r.detail ? `<p class="report-detail">${e(r.detail)}</p>` : ''}
                     <div class="report-meta">
                       <span>${e(ctx.t('admin.reporter'))}: <a href="/u/${e(r.reporter_username)}">${e(r.reporter_name)}</a></span>
-                      ${r.topic_id ? `<a href="${topicPathById(r.topic_id, r.topic_title, r.topic_slug)}" target="_blank">${e(r.topic_title || '#')} ${icon('share', 12)}</a>` : ''}
+                      ${r.topic_id ? `<a href="${topicPath({ id: r.topic_id })}" target="_blank">${e(r.topic_title || '#')} ${icon('share', 12)}</a>` : ''}
                     </div>
                     ${
                       r.status === 'pending'
@@ -622,7 +620,7 @@ export function adminAudit(ctx: Ctx, logs: any[]): string {
           : a.detail;
       const targetLink =
         a.target_type === 'topic' && a.target_id
-          ? `<a href="${topicPathById(Number(a.target_id), a.target_title, a.target_slug)}">#${e(a.target_id)}</a>`
+          ? `<a href="${topicPath({ id: Number(a.target_id) })}">#${e(a.target_id)}</a>`
           : a.target_type === 'user' && a.target_id
             ? `<code class="muted">${e(String(a.target_id).slice(0, 8))}…</code>`
             : a.target_id

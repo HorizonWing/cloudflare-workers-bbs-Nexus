@@ -82,15 +82,10 @@ async function newTopic(s, { title, content, category, tags }) {
   return idOf(res.headers.get('location'));
 }
 
-/** 主题页的规范地址带 slug，/topics/{id} 会 301；解析出真正要访问的路径 */
-async function topicUrl(s, topicId) {
-  const { res } = await s.get(`/topics/${topicId}`);
-  const loc = res.headers.get('location');
-  return loc ? new URL(loc, BASE).pathname : `/topics/${topicId}`;
-}
+const topicUrl = (_s, topicId) => `/topics/${topicId}`;
 
 async function visitTopic(s, topicId) {
-  const { html } = await s.get(await topicUrl(s, topicId));
+  const { html } = await s.get(topicUrl(s, topicId));
   return html;
 }
 

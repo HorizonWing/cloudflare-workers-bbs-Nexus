@@ -166,25 +166,15 @@ export function slugify(input: string): string {
   return s.slice(0, 60) || 'topic';
 }
 
-/** 主题的规范 slug；历史数据里 slug 为空时按标题现算，保证任何主题都有唯一地址 */
-export function topicSlugOf(topic: { slug?: string | null; title?: string | null }): string {
-  return (topic.slug || '').trim() || slugify(topic.title || '') || 'topic';
-}
-
 /**
- * 主题的规范路径：/topics/{id}/{slug}
+ * 主题的规范路径：/topics/{id}
  *
- * id 负责定位（改标题后 slug 会变，id 不会），slug 只承载搜索关键词；
- * 中文标题保留中文原文，地址栏显示可读中文，复制出的原始链接是百分号编码。
+ * 只用 id 定位：标题改多少次 URL 都不变，不存在旧 slug 失效的问题。
+ * 中文标题做不出干净的拉丁 slug（拼音要多音字表、包体也不值），
+ * 之前 /topics/{id}/{slug} 的版本一律 301 到这里。
  */
-export function topicPath(topic: { id: number; slug?: string | null; title?: string | null }): string {
-  // 中文 slug 在 HTTP 头与 href 里必须是百分号编码；浏览器地址栏会自动解码显示
-  return `/topics/${topic.id}/${encodeURIComponent(topicSlugOf(topic))}`;
-}
-
-/** 只关心 id / 标题的场景也能拿到带 slug 的链接（列表查询没带 slug 时用） */
-export function topicPathById(id: number, title?: string | null, slug?: string | null): string {
-  return topicPath({ id, slug, title });
+export function topicPath(topic: { id: number }): string {
+  return `/topics/${topic.id}`;
 }
 
 /** Markdown → 纯文本（不截断、不加省略号），结构化数据与 meta 用这个 */
