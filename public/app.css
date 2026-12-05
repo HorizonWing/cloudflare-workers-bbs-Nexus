@@ -696,6 +696,22 @@ h2.side-head {
   color: var(--primary-text);
   font-weight: 600;
 }
+/* 服务端只为初始选项渲染 .is-active，它是静态类；用户改选（含换板块联动）后不会消失，
+   会和 :has(:checked) 的那个 chip 同时高亮。组内已有选中项时，把残留的 .is-active 回退。 */
+.vis-chips:has(input:checked) .vis-chip.is-active:not(:has(input:checked)) {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-weight: 400;
+}
+.vis-chips:has(input:checked) .vis-chip.is-active:not(:has(input:checked)):hover {
+  border-color: var(--primary);
+  color: var(--text);
+}
+.vis-chips:has(input:checked) .vis-inherit.is-active:not(:has(input:checked)) {
+  color: var(--text-3);
+  text-decoration: none;
+}
 .vis-chip:has(input:focus-visible),
 .vis-chip:focus-within {
   outline: 2px solid var(--primary);

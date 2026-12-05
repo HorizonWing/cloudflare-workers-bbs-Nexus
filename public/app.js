@@ -114,6 +114,31 @@
     }
   });
 
+  /* ---------------------------------------------------------------- 发帖：可见性 chips 选中态 */
+
+  // 服务端渲染的 .is-active 是静态类，改选后不会消失；这里把它对齐到 checked，
+  // 不依赖 :has() 也能保证同一时刻只有一个高亮。
+  function syncVisChips(root) {
+    var scope = root || document;
+    scope.querySelectorAll('.vis-chips').forEach(function (group) {
+      group.querySelectorAll('.vis-chip, .vis-inherit').forEach(function (label) {
+        var input = label.querySelector('input[type="radio"]');
+        label.classList.toggle('is-active', Boolean(input && input.checked));
+      });
+    });
+  }
+
+  document.addEventListener('change', function (e) {
+    var target = e.target;
+    if (!target || target.type !== 'radio') return;
+    var group = target.closest('.vis-chips');
+    if (group) syncVisChips(group.parentNode);
+  });
+
+  // 浏览器回退/刷新恢复表单状态时，checked 可能与服务端渲染的 is-active 不一致，进页面先对一次。
+  var composeVisChips = document.querySelector('.compose-form .vis-chips');
+  if (composeVisChips) syncVisChips(composeVisChips.parentNode);
+
   /* ---------------------------------------------------------------- 发帖：板块切换联动可见性 */
 
   // 板块默认可见性写在 option 的 data-visibility 上；换板块时把 chips 预选到该档位。
@@ -126,6 +151,8 @@
       if (!wanted) return;
       var chips = document.querySelectorAll('input[name="visibility"][id^="new-vis-"]');
       chips.forEach(function (input) { if (input.value === wanted) input.checked = true; });
+      // 程序化改 checked 不触发 change，高亮要手动同步
+      syncVisChips();
     });
   }
 
