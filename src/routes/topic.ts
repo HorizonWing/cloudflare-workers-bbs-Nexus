@@ -10,6 +10,7 @@ import {
   getDraft,
   getPostForEdit,
   getPosts,
+  getOpPost,
   getTopic,
   getTopicRow,
   incrementViews,
@@ -76,16 +77,19 @@ async function renderTopicPage(ctx: Ctx, topic: TopicRow): Promise<Response> {
     }
   }
 
-  const [categories, bookmarked, following, reactions] = await Promise.all([
+  // 首楼单独取：翻到第二页及以后时，文章正文仍要显示
+  const needOp = !posts.some((p) => p.position === 1);
+  const [categories, bookmarked, following, opPost] = await Promise.all([
     getCategories(ctx.env),
     isBookmarked(ctx.env, ctx.user?.id ?? null, id),
     isFollowing(ctx.env, ctx.user?.id ?? null, id),
-    listReactions(
-      ctx.env,
-      posts.map((p) => p.id),
-      ctx.user?.id ?? null,
-    ),
+    needOp ? getOpPost(ctx.env, id, ctx.user?.id ?? null) : Promise.resolve(null),
   ]);
+  const reactions = await listReactions(
+    ctx.env,
+    [...(opPost ? [opPost.id] : []), ...posts.map((p) => p.id)],
+    ctx.user?.id ?? null,
+  );
   const sidebar = await buildSidebar(ctx, categories);
 
   ctx.exec.waitUntil(incrementViews(ctx.env, id));
@@ -102,6 +106,7 @@ async function renderTopicPage(ctx: Ctx, topic: TopicRow): Promise<Response> {
       canModerate: isStaff(ctx.user),
       sort,
       sidebar,
+      opPost,
     }),
   );
 }

@@ -247,6 +247,35 @@ export async function getPosts(
 
 /* ------------------------------------------------------------------ 写入 */
 
+/**
+ * 取主题首楼（position = 1）。翻页到后面的回复页时首楼不在列表里，
+ * 但文章正文仍要渲染，所以单独按楼层位置取一次。
+ */
+export async function getOpPost(
+  env: Env,
+  topicId: number,
+  viewerId?: string | null,
+): Promise<any | null> {
+  return first<any>(
+    env,
+    `SELECT p.*, u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar,
+            u.role AS author_role, u.post_count AS author_post_count, u.created_at AS author_created_at,
+            ru.username AS reply_to_username,
+            CASE WHEN ? = '' THEN 0 ELSE EXISTS(
+              SELECT 1 FROM likes l WHERE l.user_id = ? AND l.target_type = 'post' AND l.target_id = p.id
+            ) END AS liked
+     FROM posts p
+     JOIN users u ON u.id = p.author_id
+     LEFT JOIN posts rp ON rp.id = p.reply_to_post_id
+     LEFT JOIN users ru ON ru.id = rp.author_id
+     WHERE p.topic_id = ? AND p.position = 1 AND p.is_deleted = 0
+     LIMIT 1`,
+    viewerId ?? '',
+    viewerId ?? '',
+    topicId,
+  );
+}
+
 export async function createTopic(
   env: Env,
   input: { categoryId: number; authorId: string; title: string; content: string; tags: string[] },

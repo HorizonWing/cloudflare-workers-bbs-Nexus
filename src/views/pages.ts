@@ -239,6 +239,8 @@ export function topicPage(
     canModerate: boolean;
     sort: 'asc' | 'desc';
     sidebar: string;
+    /** 首楼（文章正文）。翻页后不在 posts 里时由路由单独取回并传入 */
+    opPost?: PostRow | null;
   },
 ): string {
   const { topic, posts, canModerate } = data;
@@ -247,7 +249,12 @@ export function topicPage(
   // 规范地址只算一次：所有内链、分享链接、canonical 都用同一个
   const tp = topicPath(topic);
 
-  const head = `<nav class="breadcrumb">
+  // 首楼 = 文章正文；其余楼层 = 评论区。翻页 / 倒序后首楼不一定在
+  // 当前页的列表里，所以按 position 判定而不是按数组下标。
+  const opener = posts.find((p) => p.position === 1) || data.opPost || null;
+  const comments = posts.filter((p) => p.position > 1);
+
+  const head = `<nav class="breadcrumb topic-breadcrumb">
       <a href="/">${e(ctx.t('nav.home'))}</a>${icon('chevronRight', 12)}
       <a href="/c/${e(topic.category_slug)}">${e(categoryName({ name: topic.category_name, name_en: topic.category_name_en }, ctx.locale))}</a>
     </nav>
@@ -259,18 +266,19 @@ export function topicPage(
         ${topic.is_locked ? `<span class="pill pill-lock">${icon('lock', 11)}${e(ctx.t('topic.locked'))}</span>` : ''}
       </div>
       <h1>${e(topic.title)}</h1>
-      <div class="topic-head-meta">
-        ${avatar({ name: topic.author_name, username: topic.author_username, url: topic.author_avatar, size: 24 })}
-        <a href="/u/${e(topic.author_username)}">${e(topic.author_name)}</a>
-        <span class="meta-dot">·</span>
-        <span>${e(formatRelative(topic.created_at, ctx.locale, ctx.t))}</span>
-        <span class="meta-dot">·</span>
-        <span>${icon('eye', 14)}${topic.views}</span>
-        <span class="meta-dot">·</span>
-        <span>${icon('message', 14)}${totalPosts}</span>
-        ${
-          ctx.user
-            ? `<form class="bookmark-form ${data.bookmarked ? 'is-active' : ''}" method="post" action="/api/bookmark" data-bookmark="${topic.id}">
+      <div class="topic-submeta">
+        <div class="topic-submeta-info">
+          <span>${e(formatRelative(topic.created_at, ctx.locale, ctx.t))}</span>
+          <span class="meta-dot">·</span>
+          <span>${icon('eye', 14)}${topic.views}</span>
+          <span class="meta-dot">·</span>
+          <span>${icon('message', 14)}${totalPosts}</span>
+        </div>
+        <div class="topic-actions">
+          ${
+            ctx.user
+              ? `
+              <form class="bookmark-form ${data.bookmarked ? 'is-active' : ''}" method="post" action="/api/bookmark" data-bookmark="${topic.id}">
                 ${csrfField(ctx)}
                 <input type="hidden" name="id" value="${topic.id}" />
                 <button class="btn btn-ghost btn-xs bookmark-btn" type="submit" title="${e(ctx.t('topic.bookmarkHint'))}">
@@ -289,15 +297,46 @@ export function topicPage(
                   )}">${e(data.following ? ctx.t('topic.following') : ctx.t('topic.follow'))}</span>
                 </button>
               </form>
-              <a class="btn btn-primary btn-xs topic-reply-btn" href="#replyForm">${icon('reply', 14)}${e(ctx.t('topic.reply'))}</a>`
-            : ''
-        }
-        ${canModerate ? moderateMenu(ctx, topic) : ''}
+              ${topic.is_locked ? '' : `<a class="btn btn-primary btn-xs topic-reply-btn" href="#replyForm">${icon('reply', 14)}${e(ctx.t('topic.reply'))}</a>`}`
+              : `<a class="btn btn-ghost btn-xs" href="/login?next=${tp}">${e(ctx.t('nav.login'))}</a>`
+          }
+          ${canModerate ? moderateMenu(ctx, topic) : ''}
+        </div>
       </div>
     </header>`;
 
-  const postList = posts
-    .map((p, idx) => postCard(ctx, p, topic, idx === 0 ? 1 : p.position, canModerate, data.reactions?.get(p.id) || []))
+  const article = opener
+    ? `<article class="article-body" id="p${opener.id}">
+        <div class="md">${normalizeHeadingLevels(opener.content_html)}</div>
+        <footer class="article-foot">
+          ${likeForm(ctx, opener)}
+          ${reactionBar(ctx, opener.id, data.reactions?.get(opener.id) || [])}
+          ${
+            ctx.user
+              ? `<button class="btn-text" type="button" data-quote-post="${opener.id}" data-quote-user="${e(opener.author_username)}"
+                  data-quote-href="${tp}#p${opener.id}" data-quote-floor="1">${icon('reply', 15)}${e(
+                  ctx.t('topic.reply'),
+                )}</button>`
+              : ''
+          }
+          ${shareAndCopy(ctx, opener, topic)}
+          ${postOwnActions(ctx, opener, canModerate)}
+        </footer>
+      </article>`
+    : '';
+
+  const postList = comments
+    .map((p) =>
+      commentCard(
+        ctx,
+        p,
+        topic,
+        p.position,
+        canModerate,
+        data.reactions?.get(p.id) || [],
+        p.author_id === topic.author_id,
+      ),
+    )
     .join('');
 
   const composer = topic.is_locked
@@ -340,23 +379,44 @@ export function topicPage(
           </div>
         </div>`;
 
-  const body = `${head}
-    <div class="post-list">${postList}</div>
-    ${data.totalPages > 1 ? `<div class="topic-pager">${pagination(ctx, data.page, data.totalPages, tp, query)}</div>` : ''}
-    <div class="topic-tail">
-      <div class="sort-switch">
-        <a class="${data.sort === 'asc' ? 'is-active' : ''}" href="${tp}">${e(ctx.t('topic.sortOld'))}</a>
-        <a class="${data.sort === 'desc' ? 'is-active' : ''}" href="${tp}?sort=desc">${e(ctx.t('topic.sortNew'))}</a>
-      </div>
-      ${composer}
+  const commentsHead = `<div class="comments-head">
+      <h2>${e(ctx.t('topic.comments'))}<span class="comments-count">${topic.reply_count}</span></h2>
+      ${
+        topic.reply_count > 0
+          ? `<div class="sort-switch">
+              <a class="${data.sort === 'asc' ? 'is-active' : ''}" href="${tp}">${e(ctx.t('topic.sortOld'))}</a>
+              <a class="${data.sort === 'desc' ? 'is-active' : ''}" href="${tp}?sort=desc">${e(ctx.t('topic.sortNew'))}</a>
+            </div>`
+          : ''
+      }
     </div>`;
+
+  const pager =
+    data.totalPages > 1
+      ? `<div class="topic-pager">${pagination(ctx, data.page, data.totalPages, tp, query)}</div>`
+      : '';
+
+  // 只有「整个主题真的没有回复」时才显示空状态；翻到越界页时回复在别的页上，
+  // 不该说成「暂无回复」。
+  const commentsBody = comments.length
+    ? `<div class="comment-list">${postList}</div>${pager}`
+    : topic.reply_count > 0
+      ? pager
+      : commentEmpty(ctx, topic);
+
+  const body = `${head}
+    ${article}
+    <section class="comments" id="comments">
+      ${commentsHead}
+      ${commentsBody}
+      <div class="topic-tail">${composer}</div>
+    </section>`;
 
   // ------------------------------------------------------------------
   // SEO：以下数据全部取自本次渲染用的真实数据（作者、首楼、回复、图片），
   // 不做任何拼接或估算；拿不到就不输出对应字段，宁缺勿假。
   // ------------------------------------------------------------------
   const pageUrl = `${ctx.url.origin}${tp}`;
-  const opener = posts.find((p) => p.position === 1);
   const plainBody = opener ? plainText(opener.content || '') : topic.excerpt || '';
   // 首楼正文里出现的第一张站内图片作为分享图（没有就不加 og:image）
   const firstImageKey = opener ? extractMediaKeys(opener.content || '')[0] : undefined;
@@ -408,7 +468,7 @@ export function topicPage(
     body,
     title: topic.title,
     description: topic.excerpt || undefined,
-    sidebar: data.sidebar,
+    sidebar: `${topicAuthorCard(ctx, topic, opener)}${data.sidebar}`,
     noindex: topic.is_deleted === 1,
     article: {
       url: pageUrl,
@@ -424,6 +484,35 @@ export function topicPage(
     },
     jsonLd,
   });
+}
+
+/**
+ * 侧边栏的作者卡片：头像、名字、身份、发帖数、加入时间与个人简介。
+ * 全部取自本次渲染的真实数据（topic + 首楼），拿不到就不渲染对应行。
+ */
+function topicAuthorCard(ctx: Ctx, topic: TopicRow, opener: PostRow | null): string {
+  const bio = (opener?.author_bio || '').trim();
+  const joinedAt = opener?.author_created_at ? formatDate(opener.author_created_at, ctx.locale) : '—';
+  return `<section class="side-card side-author">
+      <div class="side-author-head">
+        <a class="side-author-avatar" href="/u/${e(topic.author_username)}" aria-label="${e(topic.author_name)}">
+          ${avatar({ name: topic.author_name, username: topic.author_username, url: topic.author_avatar, size: 52 })}
+        </a>
+        <div class="side-author-id">
+          <a class="side-author-name" href="/u/${e(topic.author_username)}">${e(topic.author_name)}</a>
+          <span class="side-author-handle">@${e(topic.author_username)}</span>
+        </div>
+      </div>
+      ${opener ? `<div class="side-author-badges">${roleBadge(ctx, opener.author_role)}</div>` : ''}
+      <div class="side-author-stats">
+        <div><strong>${opener?.author_post_count ?? 0}</strong><span>${e(ctx.t('topic.authorPostsLabel'))}</span></div>
+        <div><strong>${e(joinedAt)}</strong><span>${e(ctx.t('topic.authorJoinedShort'))}</span></div>
+      </div>
+      ${bio ? `<p class="side-author-bio">${e(bio)}</p>` : ''}
+      <a class="btn btn-outline btn-sm btn-block side-author-btn" href="/u/${e(topic.author_username)}">${icon('user', 15)}${e(
+        ctx.t('topic.viewProfile'),
+      )}</a>
+    </section>`;
 }
 
 /**
@@ -513,18 +602,8 @@ function moderateMenu(ctx: Ctx, topic: TopicRow): string {
     </details>`;
 }
 
-export function postCard(
-  ctx: Ctx,
-  post: PostRow,
-  topic: TopicRow,
-  floor: number,
-  canModerate: boolean,
-  reactions: { emoji: string; count: number; mine: boolean }[] = [],
-): string {
-  const isOp = floor === 1;
-  const author = post.author_name || post.author_username;
-  const tp = topicPath(topic);
-  const likeForm = `<form class="like-form ${post.liked ? 'is-liked' : ''}" method="post" action="/api/like" data-like="post" data-id="${post.id}">
+function likeForm(ctx: Ctx, post: PostRow): string {
+  return `<form class="like-form ${post.liked ? 'is-liked' : ''}" method="post" action="/api/like" data-like="post" data-id="${post.id}">
       ${csrfField(ctx)}
       <input type="hidden" name="type" value="post" />
       <input type="hidden" name="id" value="${post.id}" />
@@ -532,30 +611,90 @@ export function postCard(
         ${icon('heart', 16)}<span class="like-count">${post.like_count}</span>
       </button>
     </form>`;
+}
 
-  return `<article class="post-card ${isOp ? 'is-op' : ''}" id="p${post.id}">
-    <aside class="post-author">
-      <a href="/u/${e(post.author_username)}" aria-label="${e(author)}">
-        ${avatar({ name: author, username: post.author_username, url: post.author_avatar, size: 44 })}
-      </a>
-      <a class="post-author-name" href="/u/${e(post.author_username)}">${e(author)}</a>
-      ${roleBadge(ctx, post.author_role)}
-      <span class="post-author-meta">${e(ctx.t('topic.authorPosts', { count: post.author_post_count }))}</span>
-    </aside>
-    <div class="post-main">
-      <div class="post-top">
-        <span class="floor">${isOp ? `<span class="op-badge">${e(ctx.t('topic.originalPost'))}</span>` : `#${floor}`}</span>
-        <span class="post-time" title="${e(formatDateTime(post.created_at, ctx.locale))}">${e(
+function shareAndCopy(ctx: Ctx, post: PostRow, topic: TopicRow): string {
+  const url = `${ctx.url.origin}${topicPath(topic)}#p${post.id}`;
+  return `<button class="btn-text" type="button" data-share="${e(url)}">${icon('share', 15)}${e(ctx.t('action.share'))}</button>
+    <button class="btn-text" type="button" data-copy-link="${e(url)}"
+      data-copied-label="${e(ctx.t('topic.linkCopied'))}" data-failed-label="${e(ctx.t('topic.copyFailed'))}">${icon(
+        'link',
+        15,
+      )}${e(ctx.t('topic.copyLink'))}</button>`;
+}
+
+function reportMenu(ctx: Ctx, post: PostRow, topic: TopicRow): string {
+  if (!ctx.user || ctx.user.id === post.author_id) return '';
+  return `<details class="report-menu">
+      <summary class="btn-text">${icon('alert', 15)}${e(ctx.t('topic.report'))}</summary>
+      <form class="report-pop" method="post" action="/api/report">
+        ${csrfField(ctx)}
+        <input type="hidden" name="target_type" value="post" />
+        <input type="hidden" name="target_id" value="${post.id}" />
+        <input type="hidden" name="back" value="${topicPath(topic)}" />
+        <strong>${e(ctx.t('report.title'))}</strong>
+        <label class="radio"><input type="radio" name="reason" value="spam" checked /><span>${e(ctx.t('report.reason.spam'))}</span></label>
+        <label class="radio"><input type="radio" name="reason" value="abuse" /><span>${e(ctx.t('report.reason.abuse'))}</span></label>
+        <label class="radio"><input type="radio" name="reason" value="illegal" /><span>${e(ctx.t('report.reason.illegal'))}</span></label>
+        <label class="radio"><input type="radio" name="reason" value="other" /><span>${e(ctx.t('report.reason.other'))}</span></label>
+        <input class="input input-sm" name="detail" maxlength="300" placeholder="${e(ctx.t('report.detail'))}" />
+        <button class="btn btn-primary btn-xs" type="submit">${e(ctx.t('report.submit'))}</button>
+      </form>
+    </details>`;
+}
+
+function postOwnActions(ctx: Ctx, post: PostRow, canModerate: boolean): string {
+  return `${
+    ctx.user?.id === post.author_id
+      ? `<a class="btn-text" href="/post/${post.id}/edit">${icon('edit', 15)}${e(ctx.t('edit.action'))}</a>`
+      : ''
+  }
+  ${
+    canModerate
+      ? `<form method="post" action="/moderate/post/${post.id}" data-confirm="${e(ctx.t('admin.confirmDelete'))}">
+          ${csrfField(ctx)}<input type="hidden" name="action" value="delete" />
+          <button class="btn-text is-danger" type="submit">${icon('trash', 15)}${e(ctx.t('topic.deletePost'))}</button>
+        </form>`
+      : ''
+  }`;
+}
+
+/** 评论区的一条回复：左侧头像 + 右侧正文，贴近博客评论样式 */
+function commentCard(
+  ctx: Ctx,
+  post: PostRow,
+  topic: TopicRow,
+  floor: number,
+  canModerate: boolean,
+  reactions: { emoji: string; count: number; mine: boolean }[] = [],
+  isAuthorReply = false,
+): string {
+  const author = post.author_name || post.author_username;
+  const tp = topicPath(topic);
+  return `<article class="comment" id="p${post.id}">
+    <a class="comment-avatar" href="/u/${e(post.author_username)}" aria-label="${e(author)}">
+      ${avatar({ name: author, username: post.author_username, url: post.author_avatar, size: 38 })}
+    </a>
+    <div class="comment-body">
+      <header class="comment-head">
+        <a class="comment-author" href="/u/${e(post.author_username)}">${e(author)}</a>
+        ${roleBadge(ctx, post.author_role)}
+        ${isAuthorReply ? `<span class="comment-op-tag">${e(ctx.t('topic.byAuthor'))}</span>` : ''}
+        <time class="comment-time" title="${e(formatDateTime(post.created_at, ctx.locale))}">${e(
           formatRelative(post.created_at, ctx.locale, ctx.t),
-        )}</span>
-        ${post.edited_at ? `<span class="post-edited" title="${e(formatDateTime(post.edited_at, ctx.locale))}">· ${e(ctx.t('topic.edited'))}</span>` : ''}
-        ${post.reply_to_username ? `<span class="post-replyto">${icon('reply', 12)}${e(ctx.t('topic.replyTo'))} @${e(post.reply_to_username)}</span>` : ''}
-        <a class="post-anchor" href="${tp}#p${post.id}" aria-label="permalink">#${post.id}</a>
-      </div>
+        )}</time>
+        ${post.edited_at ? `<span class="comment-edited" title="${e(formatDateTime(post.edited_at, ctx.locale))}">${e(ctx.t('topic.edited'))}</span>` : ''}
+        ${
+          post.reply_to_username
+            ? `<span class="post-replyto">${icon('reply', 12)}${e(ctx.t('topic.replyTo'))} @${e(post.reply_to_username)}</span>`
+            : ''
+        }
+        <a class="comment-anchor" href="${tp}#p${post.id}" aria-label="permalink">#${floor}</a>
+      </header>
       <div class="md">${normalizeHeadingLevels(post.content_html)}</div>
-      ${reactionBar(ctx, post.id, reactions)}
-      <div class="post-actions">
-        ${likeForm}
+      <div class="comment-actions">
+        ${likeForm(ctx, post)}
+        ${reactionBar(ctx, post.id, reactions)}
         ${
           ctx.user
             ? `<button class="btn-text" type="button" data-quote-post="${post.id}" data-quote-user="${e(post.author_username)}"
@@ -565,50 +704,26 @@ export function postCard(
               )}${e(ctx.t('topic.reply'))}</button>`
             : ''
         }
-        <button class="btn-text" type="button" data-share="${e(ctx.url.origin)}${tp}#p${post.id}">${icon('share', 15)}${e(
-          ctx.t('action.share'),
-        )}</button>
-        <button class="btn-text" type="button" data-copy-link="${e(ctx.url.origin)}${tp}#p${post.id}"
-          data-copied-label="${e(ctx.t('topic.linkCopied'))}" data-failed-label="${e(ctx.t('topic.copyFailed'))}">${icon(
-            'link',
-            15,
-          )}${e(ctx.t('topic.copyLink'))}</button>
-        ${
-          ctx.user && ctx.user.id !== post.author_id
-            ? `<details class="report-menu">
-                <summary class="btn-text">${icon('alert', 15)}${e(ctx.t('topic.report'))}</summary>
-                <form class="report-pop" method="post" action="/api/report">
-                  ${csrfField(ctx)}
-                  <input type="hidden" name="target_type" value="post" />
-                  <input type="hidden" name="target_id" value="${post.id}" />
-                  <input type="hidden" name="back" value="${tp}" />
-                  <strong>${e(ctx.t('report.title'))}</strong>
-                  <label class="radio"><input type="radio" name="reason" value="spam" checked /><span>${e(ctx.t('report.reason.spam'))}</span></label>
-                  <label class="radio"><input type="radio" name="reason" value="abuse" /><span>${e(ctx.t('report.reason.abuse'))}</span></label>
-                  <label class="radio"><input type="radio" name="reason" value="illegal" /><span>${e(ctx.t('report.reason.illegal'))}</span></label>
-                  <label class="radio"><input type="radio" name="reason" value="other" /><span>${e(ctx.t('report.reason.other'))}</span></label>
-                  <input class="input input-sm" name="detail" maxlength="300" placeholder="${e(ctx.t('report.detail'))}" />
-                  <button class="btn btn-primary btn-xs" type="submit">${e(ctx.t('report.submit'))}</button>
-                </form>
-              </details>`
-            : ''
-        }
-        ${
-          ctx.user?.id === post.author_id
-            ? `<a class="btn-text" href="/post/${post.id}/edit">${icon('edit', 15)}${e(ctx.t('edit.action'))}</a>`
-            : ''
-        }
-        ${
-          canModerate
-            ? `<form method="post" action="/moderate/post/${post.id}" data-confirm="${e(ctx.t('admin.confirmDelete'))}">
-                ${csrfField(ctx)}<input type="hidden" name="action" value="delete" />
-                <button class="btn-text is-danger" type="submit">${icon('trash', 15)}${e(ctx.t('topic.deletePost'))}</button>
-              </form>`
-            : ''
-        }
+        ${shareAndCopy(ctx, post, topic)}
+        ${reportMenu(ctx, post, topic)}
+        ${postOwnActions(ctx, post, canModerate)}
       </div>
     </div>
   </article>`;
+}
+
+function commentEmpty(ctx: Ctx, topic: TopicRow): string {
+  const tp = topicPath(topic);
+  return `<div class="comment-empty">
+      ${icon('message', 26)}
+      <strong>${e(ctx.t('topic.noReplies'))}</strong>
+      <span>${e(ctx.t('topic.beFirst'))}</span>
+      ${
+        !ctx.user && !topic.is_locked
+          ? `<a class="btn btn-outline btn-sm" href="/login?next=${tp}">${e(ctx.t('nav.login'))}</a>`
+          : ''
+      }
+    </div>`;
 }
 
 /* ------------------------------------------------------------------ 发布 */
