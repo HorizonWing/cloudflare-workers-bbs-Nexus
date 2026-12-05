@@ -59,3 +59,7 @@ const vis = visibilityWhere(viewer, 'list', { topic: 'vt', category: 'vc' });
 - 给 `SELECT * FROM categories` 用了 `categoryVisibilityWhere(viewer, 'c')` 却没起别名 → 同上。
 - 新增读取函数忘了 `viewer` 参数：类型上不报错，行为上默认泄漏。
 - 发帖/改帖的可见性必须服务端 `stricter()` 校验不低于板块默认，不能只靠前端下拉限制。
+- **直接展示 `users.topic_count/post_count` 或 `categories.*_count`**：这些是维护型计数，软删除不回撤
+  （作者删主题只写 `topics.is_deleted = 1`），且 `createTopic` 同时给 `post_count + 1`，所以 `post_count`
+  是「帖子总数」而不是「回复数」。面向用户展示的统计要按未删除数据实时计数
+  （参考 `profileStats(env, userId)` / `likesReceived`）；要修计数列漂移得单独写数据迁移。

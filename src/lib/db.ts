@@ -996,11 +996,38 @@ export async function bookmarkedTopics(
 export async function likesReceived(env: Env, userId: string): Promise<number> {
   const row = await first<{ n: number }>(
     env,
-    `SELECT COUNT(*) AS n FROM likes l JOIN posts p ON p.id = l.target_id AND l.target_type = 'post'
-     WHERE p.author_id = ?`,
+    `SELECT COUNT(*) AS n
+       FROM likes l
+       JOIN posts p ON p.id = l.target_id AND l.target_type = 'post'
+       JOIN topics t ON t.id = p.topic_id
+      WHERE p.author_id = ? AND p.is_deleted = 0 AND t.is_deleted = 0`,
     userId,
   );
   return row?.n ?? 0;
+}
+
+/**
+ * 个人中心统计：按未删除内容实时计数，不读 users 的计数列。
+ *
+ * users.topic_count / post_count 是维护型计数（软删除不回撤、post_count 含首楼），
+ * 展示用会多算。这里的口径：
+ *   - topics：未删除主题数
+ *   - replies：未删除主题下、未删除且 position > 1 的帖子（首楼算主题，不算回复）
+ */
+export async function profileStats(
+  env: Env,
+  userId: string,
+): Promise<{ topics: number; replies: number }> {
+  const row = await first<{ topics: number; replies: number }>(
+    env,
+    `SELECT
+       (SELECT COUNT(*) FROM topics t WHERE t.author_id = ? AND t.is_deleted = 0) AS topics,
+       (SELECT COUNT(*) FROM posts p JOIN topics t ON t.id = p.topic_id
+         WHERE p.author_id = ? AND p.is_deleted = 0 AND p.position > 1 AND t.is_deleted = 0) AS replies`,
+    userId,
+    userId,
+  );
+  return { topics: row?.topics ?? 0, replies: row?.replies ?? 0 };
 }
 
 export async function topicsRepliedBy(

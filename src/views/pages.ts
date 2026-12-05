@@ -1053,7 +1053,14 @@ export function authPage(
 
 export function profilePage(
   ctx: Ctx,
-  data: { profile: User; topics: TopicRow[]; likes: number; tab: string; isSelf: boolean },
+  data: {
+    profile: User;
+    stats: { topics: number; replies: number };
+    topics: TopicRow[];
+    likes: number;
+    tab: string;
+    isSelf: boolean;
+  },
 ): string {
   const p = data.profile;
   const meta: string[] = [`${ctx.t('user.joined', { date: formatDate(p.created_at, ctx.locale) })}`];
@@ -1074,8 +1081,8 @@ export function profilePage(
         </div>
       </div>
       <div class="profile-stats">
-        <div><strong>${p.topic_count}</strong><span>${e(ctx.t('user.topics'))}</span></div>
-        <div><strong>${p.post_count}</strong><span>${e(ctx.t('user.replies'))}</span></div>
+        <div><strong>${data.stats.topics}</strong><span>${e(ctx.t('user.topics'))}</span></div>
+        <div><strong>${data.stats.replies}</strong><span>${e(ctx.t('user.replies'))}</span></div>
         <div><strong>${data.likes}</strong><span>${e(ctx.t('user.likesReceived'))}</span></div>
       </div>
       ${data.isSelf ? `<a class="btn btn-outline btn-sm profile-edit" href="/settings">${icon('edit', 15)}${e(ctx.t('user.editProfile'))}</a>` : ''}

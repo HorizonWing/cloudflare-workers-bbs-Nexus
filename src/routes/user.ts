@@ -15,6 +15,7 @@ import {
   markNotificationRead,
   notificationTypeCounts,
   NOTIFICATION_TYPES,
+  profileStats,
   pruneReadNotifications,
   topicsMentioning,
   topicsRepliedBy,
@@ -87,11 +88,16 @@ get('/u/:username', async (ctx) => {
     }
   };
 
-  const [topics, likes] = await Promise.all([loadTopics(), likesReceived(ctx.env, profile.id)]);
+  const [topics, likes, stats] = await Promise.all([
+    loadTopics(),
+    likesReceived(ctx.env, profile.id),
+    profileStats(ctx.env, profile.id),
+  ]);
 
   return ctx.html(
     profilePage(ctx, {
       profile,
+      stats,
       topics,
       likes,
       tab,
