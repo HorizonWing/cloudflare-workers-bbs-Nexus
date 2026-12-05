@@ -28,3 +28,25 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 2: 可见性分段按钮与发帖默认公开
+<!-- trellis-session: v=2 fp=cac397398266369b -->
+
+**Date**: 2026-12-05
+**Task**: 可见性分段按钮与发帖默认公开
+**Branch**: `main`
+
+### Summary
+
+可见性控件从下拉改为带图标的分段按钮（radiogroup，无 JS 可用）：发帖页默认选中板块默认值（普通板块即 public）并显式入库，板块切换联动预选；详情页操作菜单同步换成 chips，继承板块作为独立文字项。服务端把「比板块更开放」的提交由 400 改为静默收敛，越权仍 403。375px 验证自动换行不溢出，zh/en 文案齐全；已部署线上（Version f4f2a152）。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `caa76f2` | feat(visibility): 可见性改为分段按钮，发帖默认公开 |
+
+### Status
+
+[OK] **Completed**
