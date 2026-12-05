@@ -10,6 +10,7 @@ import {
   type TopicRow,
 } from '../lib/db';
 import { categoryName, siteTagline } from '../lib/i18n';
+import { topicPath } from '../lib/utils';
 
 function xmlEscape(input: string): string {
   return input
@@ -49,8 +50,8 @@ function rss(items: TopicRow[], info: FeedInfo, origin: string, locale: string):
     .map(
       (t) => `    <item>
       <title>${xmlEscape(t.title)}</title>
-      <link>${origin}/t/${t.id}</link>
-      <guid isPermaLink="true">${origin}/t/${t.id}</guid>
+      <link>${origin}${topicPath(t)}</link>
+      <guid isPermaLink="true">${origin}${topicPath(t)}</guid>
       <pubDate>${new Date(t.created_at).toUTCString()}</pubDate>
       <description>${xmlEscape(t.excerpt || '')}</description>
       <author>${xmlEscape(t.author_name)}</author>
@@ -80,8 +81,8 @@ function atom(items: FeedTopicRow[], info: FeedInfo, origin: string, locale: str
     .map(
       (t) => `  <entry>
     <title>${xmlEscape(t.title)}</title>
-    <link href="${origin}/t/${t.id}" />
-    <id>${origin}/t/${t.id}</id>
+    <link href="${origin}${topicPath(t)}" />
+    <id>${origin}${topicPath(t)}</id>
     <published>${new Date(t.created_at).toISOString()}</published>
     <updated>${new Date(t.last_post_at).toISOString()}</updated>
     <author><name>${xmlEscape(t.author_name)}</name><uri>${origin}/u/${encodeURIComponent(t.author_username)}</uri></author>
@@ -209,7 +210,7 @@ get('/sitemap.xml', async (ctx) => {
     ),
     ...latest.topics.map(
       (t) =>
-        `<url><loc>${origin}/t/${t.id}</loc><lastmod>${new Date(t.last_post_at).toISOString()}</lastmod><priority>0.8</priority></url>`,
+        `<url><loc>${origin}${topicPath(t)}</loc><lastmod>${new Date(t.last_post_at).toISOString()}</lastmod><priority>0.8</priority></url>`,
     ),
   ];
 

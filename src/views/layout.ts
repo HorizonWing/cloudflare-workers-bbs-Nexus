@@ -1,7 +1,7 @@
 import type { Ctx, TopicRow } from '../types';
 import type { Category } from '../lib/types';
 import { categoryDesc, categoryName, siteTagline } from '../lib/i18n';
-import { escapeHtml as e } from '../lib/utils';
+import { escapeHtml as e, topicPath } from '../lib/utils';
 import { avatar, icon } from './ui';
 import { stats as fetchStats, topMembers } from '../lib/db';
 import { mailConfigured } from '../lib/mail';
@@ -280,7 +280,7 @@ export async function buildSidebar(
 
   const trendList = trending
     .map(
-      (t, i) => `<a class="trend-item" href="/t/${t.id}">
+      (t, i) => `<a class="trend-item" href="${topicPath(t)}">
         <span class="trend-rank">${i + 1}</span>
         <span class="trend-title">${e(t.title)}</span>
         <span class="trend-meta">${t.reply_count}</span>

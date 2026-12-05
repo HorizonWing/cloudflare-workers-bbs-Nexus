@@ -22,7 +22,13 @@ const OAUTH_COOKIE = 'bbs_oauth';
 
 function safeNext(raw: string | null | undefined): string {
   if (!raw) return '/';
-  return raw.startsWith('/') && !raw.startsWith('//') ? raw.slice(0, 200) : '/';
+  if (!raw.startsWith('/') || raw.startsWith('//')) return '/';
+  // 中文 slug 百分号编码后一段就能有 60~180 字符，截断时不能切在 %XX 中间，
+  // 否则解码失败或落到不存在的 slug（会多一次 301，甚至 404）
+  let cut = raw.slice(0, 400);
+  const tail = cut.lastIndexOf('%');
+  if (tail >= 0 && cut.length - tail < 3) cut = cut.slice(0, tail);
+  return cut.length ? cut : '/';
 }
 
 function registrationOpen(ctx: { settings: Record<string, string>; env: { ALLOW_REGISTRATION?: string } }): boolean {

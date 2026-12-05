@@ -25,6 +25,7 @@ import { bookmarksPage, draftsPage, errorPage, notificationsPage, profilePage, s
 import { createSessionCookie, hashPassword, isValidEmail, passwordIterations, verifyPassword } from '../lib/auth';
 import { issueVerification } from '../lib/emailverify';
 import type { User } from '../lib/types';
+import { topicPathById } from '../lib/utils';
 
 /** 与 topic.ts 的 POSTS_PER_PAGE 保持一致：用于把楼层位置换算成跳转分页 */
 const POSTS_PER_PAGE = 15;
@@ -262,24 +263,32 @@ get('/notifications/:id', async (ctx) => {
   if (!Number.isFinite(id) || id <= 0) return ctx.redirect('/notifications');
 
   const row = await ctx.env.DB.prepare(
-    `SELECT n.id, n.topic_id, n.post_id, t.is_deleted AS topic_deleted, p.position AS post_position
+    `SELECT n.id, n.topic_id, n.post_id, t.is_deleted AS topic_deleted, t.slug AS topic_slug, p.position AS post_position
      FROM notifications n
      LEFT JOIN topics t ON t.id = n.topic_id
      LEFT JOIN posts p ON p.id = n.post_id
      WHERE n.id = ? AND n.user_id = ?`,
   )
     .bind(id, ctx.user.id)
-    .first<{ id: number; topic_id: number | null; post_id: number | null; topic_deleted: number | null; post_position: number | null }>();
+    .first<{
+      id: number;
+      topic_id: number | null;
+      post_id: number | null;
+      topic_deleted: number | null;
+      topic_slug: string | null;
+      post_position: number | null;
+    }>();
 
   if (!row) return ctx.redirect('/notifications', 'error.notFoundShort', 'error');
 
   await markNotificationRead(ctx.env, ctx.user.id, id);
 
   if (!row.topic_id || row.topic_deleted) return ctx.redirect('/notifications');
-  if (!row.post_id || !row.post_position) return ctx.redirect(`/t/${row.topic_id}`);
+  const target = topicPathById(row.topic_id, null, row.topic_slug);
+  if (!row.post_id || !row.post_position) return ctx.redirect(target);
 
   const page = Math.max(1, Math.ceil(row.post_position / POSTS_PER_PAGE));
-  return ctx.redirect(`/t/${row.topic_id}?page=${page}#p${row.post_id}`);
+  return ctx.redirect(`${target}?page=${page}#p${row.post_id}`);
 });
 
 post('/notifications/read', async (ctx) => {

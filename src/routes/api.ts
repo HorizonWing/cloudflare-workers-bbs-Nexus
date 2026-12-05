@@ -25,7 +25,7 @@ import {
 } from '../lib/uploads';
 import { renderMarkdown } from '../lib/markdown';
 import { imgbedConfig, uploadToImgbed } from '../lib/imgbed';
-import { clusterRateLimit, rateLimit } from '../lib/utils';
+import { clusterRateLimit, rateLimit, topicPath } from '../lib/utils';
 import { errorPage } from '../views/pages';
 
 function wantsJson(ctx: { req: Request }): boolean {
@@ -88,7 +88,8 @@ post('/api/bookmark', async (ctx) => {
 
   const result = await toggleBookmark(ctx.env, ctx.user.id, topicId);
   if (wantsJson(ctx)) return ctx.json({ ok: true, ...result });
-  return ctx.redirect(`/t/${topicId}`);
+  const bookmarkTopic = await getTopic(ctx.env, topicId);
+  return ctx.redirect(bookmarkTopic ? topicPath(bookmarkTopic) : '/');
 });
 
 post('/api/follow', async (ctx) => {
@@ -100,7 +101,8 @@ post('/api/follow', async (ctx) => {
 
   const result = await toggleFollow(ctx.env, ctx.user.id, topicId);
   if (wantsJson(ctx)) return ctx.json({ ok: true, ...result });
-  return ctx.redirect(`/t/${topicId}`);
+  const followTopic = await getTopic(ctx.env, topicId);
+  return ctx.redirect(followTopic ? topicPath(followTopic) : '/');
 });
 
 post('/api/follow-category', async (ctx) => {

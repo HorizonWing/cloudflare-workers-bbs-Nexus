@@ -2,7 +2,7 @@ import type { Ctx, PostRow, TopicRow } from '../types';
 import type { Category, Topic, User } from '../lib/types';
 import type { EditablePost, NotificationRow, DraftRow } from '../lib/db';
 import { categoryDesc, categoryName, formatDate, formatDateTime, formatRelative } from '../lib/i18n';
-import { escapeHtml as e, plainText } from '../lib/utils';
+import { escapeHtml as e, plainText, topicPath, topicPathById } from '../lib/utils';
 import { avatar, catChip, csrfField, emptyState, icon, pagination, roleBadge, topicRow } from './ui';
 import { layout } from './layout';
 import { enabledProviders } from '../lib/oauth';
@@ -206,7 +206,7 @@ export function categoryPage(
             itemListElement: data.topics.map((t, i) => ({
               '@type': 'ListItem',
               position: i + 1,
-              url: `${ctx.url.origin}/t/${t.id}`,
+              url: `${ctx.url.origin}${topicPath(t)}`,
               name: t.title,
             })),
           },
@@ -244,6 +244,8 @@ export function topicPage(
   const { topic, posts, canModerate } = data;
   const totalPosts = topic.reply_count + 1;
   const query = new URLSearchParams(data.sort === 'desc' ? { sort: 'desc' } : {});
+  // 规范地址只算一次：所有内链、分享链接、canonical 都用同一个
+  const tp = topicPath(topic);
 
   const head = `<nav class="breadcrumb">
       <a href="/">${e(ctx.t('nav.home'))}</a>${icon('chevronRight', 12)}
@@ -301,7 +303,7 @@ export function topicPage(
   const composer = topic.is_locked
     ? `<div class="reply-locked">${icon('lock', 18)}<span>${e(ctx.t('topic.lockedDesc'))}</span></div>`
     : ctx.user
-      ? `<form class="reply-form card" method="post" action="/t/${topic.id}/reply" id="replyForm">
+      ? `<form class="reply-form card" method="post" action="/topics/${topic.id}/reply" id="replyForm">
           ${csrfField(ctx)}
           <input type="hidden" name="reply_to" id="replyToInput" value="" />
           <div class="composer-head">
@@ -333,18 +335,18 @@ export function topicPage(
       : `<div class="reply-cta card">
           <div>${icon('message', 20)}<span>${e(ctx.t('topic.loginToReply'))}</span></div>
           <div class="reply-cta-actions">
-            <a class="btn btn-outline btn-sm" href="/login?next=/t/${topic.id}">${e(ctx.t('nav.login'))}</a>
-            <a class="btn btn-primary btn-sm" href="/register?next=/t/${topic.id}">${e(ctx.t('nav.register'))}</a>
+            <a class="btn btn-outline btn-sm" href="/login?next=${tp}">${e(ctx.t('nav.login'))}</a>
+            <a class="btn btn-primary btn-sm" href="/register?next=${tp}">${e(ctx.t('nav.register'))}</a>
           </div>
         </div>`;
 
   const body = `${head}
     <div class="post-list">${postList}</div>
-    ${data.totalPages > 1 ? `<div class="topic-pager">${pagination(ctx, data.page, data.totalPages, `/t/${topic.id}`, query)}</div>` : ''}
+    ${data.totalPages > 1 ? `<div class="topic-pager">${pagination(ctx, data.page, data.totalPages, tp, query)}</div>` : ''}
     <div class="topic-tail">
       <div class="sort-switch">
-        <a class="${data.sort === 'asc' ? 'is-active' : ''}" href="/t/${topic.id}">${e(ctx.t('topic.sortOld'))}</a>
-        <a class="${data.sort === 'desc' ? 'is-active' : ''}" href="/t/${topic.id}?sort=desc">${e(ctx.t('topic.sortNew'))}</a>
+        <a class="${data.sort === 'asc' ? 'is-active' : ''}" href="${tp}">${e(ctx.t('topic.sortOld'))}</a>
+        <a class="${data.sort === 'desc' ? 'is-active' : ''}" href="${tp}?sort=desc">${e(ctx.t('topic.sortNew'))}</a>
       </div>
       ${composer}
     </div>`;
@@ -353,7 +355,7 @@ export function topicPage(
   // SEO：以下数据全部取自本次渲染用的真实数据（作者、首楼、回复、图片），
   // 不做任何拼接或估算；拿不到就不输出对应字段，宁缺勿假。
   // ------------------------------------------------------------------
-  const pageUrl = `${ctx.url.origin}/t/${topic.id}`;
+  const pageUrl = `${ctx.url.origin}${tp}`;
   const opener = posts.find((p) => p.position === 1);
   const plainBody = opener ? plainText(opener.content || '') : topic.excerpt || '';
   // 首楼正文里出现的第一张站内图片作为分享图（没有就不加 og:image）
@@ -521,6 +523,7 @@ export function postCard(
 ): string {
   const isOp = floor === 1;
   const author = post.author_name || post.author_username;
+  const tp = topicPath(topic);
   const likeForm = `<form class="like-form ${post.liked ? 'is-liked' : ''}" method="post" action="/api/like" data-like="post" data-id="${post.id}">
       ${csrfField(ctx)}
       <input type="hidden" name="type" value="post" />
@@ -547,7 +550,7 @@ export function postCard(
         )}</span>
         ${post.edited_at ? `<span class="post-edited" title="${e(formatDateTime(post.edited_at, ctx.locale))}">· ${e(ctx.t('topic.edited'))}</span>` : ''}
         ${post.reply_to_username ? `<span class="post-replyto">${icon('reply', 12)}${e(ctx.t('topic.replyTo'))} @${e(post.reply_to_username)}</span>` : ''}
-        <a class="post-anchor" href="/t/${topic.id}#p${post.id}" aria-label="permalink">#${post.id}</a>
+        <a class="post-anchor" href="${tp}#p${post.id}" aria-label="permalink">#${post.id}</a>
       </div>
       <div class="md">${normalizeHeadingLevels(post.content_html)}</div>
       ${reactionBar(ctx, post.id, reactions)}
@@ -556,16 +559,16 @@ export function postCard(
         ${
           ctx.user
             ? `<button class="btn-text" type="button" data-quote-post="${post.id}" data-quote-user="${e(post.author_username)}"
-                data-quote-href="/t/${topic.id}#p${post.id}" data-quote-floor="${floor}">${icon(
+                data-quote-href="${tp}#p${post.id}" data-quote-floor="${floor}">${icon(
                 'reply',
                 15,
               )}${e(ctx.t('topic.reply'))}</button>`
             : ''
         }
-        <button class="btn-text" type="button" data-share="${e(ctx.url.origin)}/t/${topic.id}#p${post.id}">${icon('share', 15)}${e(
+        <button class="btn-text" type="button" data-share="${e(ctx.url.origin)}${tp}#p${post.id}">${icon('share', 15)}${e(
           ctx.t('action.share'),
         )}</button>
-        <button class="btn-text" type="button" data-copy-link="${e(ctx.url.origin)}/t/${topic.id}#p${post.id}"
+        <button class="btn-text" type="button" data-copy-link="${e(ctx.url.origin)}${tp}#p${post.id}"
           data-copied-label="${e(ctx.t('topic.linkCopied'))}" data-failed-label="${e(ctx.t('topic.copyFailed'))}">${icon(
             'link',
             15,
@@ -578,7 +581,7 @@ export function postCard(
                   ${csrfField(ctx)}
                   <input type="hidden" name="target_type" value="post" />
                   <input type="hidden" name="target_id" value="${post.id}" />
-                  <input type="hidden" name="back" value="/t/${topic.id}" />
+                  <input type="hidden" name="back" value="${tp}" />
                   <strong>${e(ctx.t('report.title'))}</strong>
                   <label class="radio"><input type="radio" name="reason" value="spam" checked /><span>${e(ctx.t('report.reason.spam'))}</span></label>
                   <label class="radio"><input type="radio" name="reason" value="abuse" /><span>${e(ctx.t('report.reason.abuse'))}</span></label>
@@ -709,7 +712,7 @@ export function editPage(
   const content = draft?.content ?? post.content;
   const title = draft?.title ?? post.topic_title;
   const tags = draft?.tags ?? post.topic_tags ?? '';
-  const backHref = `/t/${post.topic_id}#p${post.id}`;
+  const backHref = `${topicPathById(post.topic_id, post.topic_title, post.topic_slug)}#p${post.id}`;
 
   const tools = `<div class="composer-tools">
       ${
@@ -1374,7 +1377,7 @@ export function draftsPage(ctx: Ctx, drafts: DraftRow[]): string {
   /** 继续编辑的目标地址：新主题→/new，回复→主题页锚点，编辑→编辑页 */
   const continueHref = (d: DraftRow): string => {
     if (d.kind === 'edit' && d.post_id) return `/post/${d.post_id}/edit`;
-    if (d.kind === 'reply' && d.topic_id) return `/t/${d.topic_id}`;
+    if (d.kind === 'reply' && d.topic_id) return topicPathById(d.topic_id, d.topic_title, d.topic_slug);
     return '/new';
   };
 
@@ -1393,7 +1396,7 @@ export function draftsPage(ctx: Ctx, drafts: DraftRow[]): string {
             <span class="pill pill-draft">${e(kindLabel(d.kind))}</span>
             ${
               d.topic_title && d.kind !== 'new'
-                ? `<a class="draft-topic" href="/t/${d.topic_id}">#${d.topic_id}</a>`
+                ? `<a class="draft-topic" href="${topicPathById(d.topic_id!, d.topic_title, d.topic_slug)}">#${d.topic_id}</a>`
                 : ''
             }
             <span class="draft-time">${e(formatRelative(d.updated_at, ctx.locale, ctx.t))}</span>

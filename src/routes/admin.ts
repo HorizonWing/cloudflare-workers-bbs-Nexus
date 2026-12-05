@@ -34,7 +34,7 @@ get('/admin', async (ctx) => {
     fetchStats(ctx.env),
     ctx.env.DB.prepare('SELECT * FROM users ORDER BY created_at DESC LIMIT 8').all<User>(),
     ctx.env.DB.prepare(
-      `SELECT t.id, t.title, t.created_at, u.display_name AS author_name
+      `SELECT t.id, t.title, t.slug, t.created_at, u.display_name AS author_name
        FROM topics t JOIN users u ON u.id = t.author_id WHERE t.is_deleted = 0
        ORDER BY t.created_at DESC LIMIT 8`,
     ).all<any>(),
@@ -248,8 +248,10 @@ get('/admin/topics', async (ctx) => {
     const [rows, total] = await Promise.all([
       ctx.env.DB.prepare(
         `SELECT p.id, p.topic_id, p.content, p.is_deleted, p.created_at,
-                u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar
+                u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar,
+                t.slug AS topic_slug, t.title AS topic_title
          FROM posts p JOIN users u ON u.id = p.author_id
+         LEFT JOIN topics t ON t.id = p.topic_id
          ${where} ORDER BY p.created_at DESC LIMIT ? OFFSET ?`,
       )
         .bind(...params, perPage, (page - 1) * perPage)
@@ -283,7 +285,7 @@ get('/admin/topics', async (ctx) => {
 
   const [rows, total] = await Promise.all([
     ctx.env.DB.prepare(
-      `SELECT t.id, t.title, t.is_pinned, t.is_locked, t.is_featured, t.is_deleted,
+      `SELECT t.id, t.title, t.slug, t.is_pinned, t.is_locked, t.is_featured, t.is_deleted,
               t.reply_count, t.like_count, t.views, t.created_at,
               u.username AS author_username, u.display_name AS author_name,
               c.name AS category_name
@@ -394,7 +396,7 @@ get('/admin/reports', async (ctx) => {
 
   const rows = await ctx.env.DB.prepare(
     `SELECT r.*, u.display_name AS reporter_name, u.username AS reporter_username,
-            t.id AS topic_id, t.title AS topic_title
+            t.id AS topic_id, t.title AS topic_title, t.slug AS topic_slug
      FROM reports r
      JOIN users u ON u.id = r.reporter_id
      LEFT JOIN topics t ON (r.target_type = 'topic' AND t.id = r.target_id)

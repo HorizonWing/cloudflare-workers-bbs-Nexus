@@ -491,6 +491,8 @@ export interface DraftRow {
   updated_at: number;
   /** 关联主题标题（草稿列表展示用） */
   topic_title?: string | null;
+  /** 关联主题 slug（拼规范链接用） */
+  topic_slug?: string | null;
 }
 
 /**
@@ -544,7 +546,7 @@ export async function saveDraft(
 export async function listDrafts(env: Env, userId: string, limit = 50): Promise<DraftRow[]> {
   return all<DraftRow>(
     env,
-    `SELECT d.*, t.title AS topic_title
+    `SELECT d.*, t.title AS topic_title, t.slug AS topic_slug
        FROM drafts d
        LEFT JOIN topics t ON t.id = d.topic_id AND t.is_deleted = 0
       WHERE d.user_id = ?
@@ -1095,6 +1097,7 @@ export interface EditablePost {
   content: string;
   position: number;
   topic_title: string;
+  topic_slug: string | null;
   topic_tags: string | null;
   topic_locked: number;
   author_username: string;
@@ -1107,7 +1110,7 @@ export async function getPostForEdit(env: Env, postId: number): Promise<Editable
   return first<EditablePost>(
     env,
     `SELECT p.id, p.topic_id, p.author_id, p.content, p.position,
-            t.title AS topic_title, t.tags AS topic_tags, t.is_locked AS topic_locked,
+            t.title AS topic_title, t.slug AS topic_slug, t.tags AS topic_tags, t.is_locked AS topic_locked,
             u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar
      FROM posts p
      JOIN topics t ON t.id = p.topic_id
@@ -1220,8 +1223,11 @@ export async function logAudit(
 export async function listAuditLogs(env: Env, limit = 100): Promise<any[]> {
   return all<any>(
     env,
-    `SELECT a.*, u.username AS actor_username, u.display_name AS actor_name, u.avatar_url AS actor_avatar
-     FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_id
+    `SELECT a.*, u.username AS actor_username, u.display_name AS actor_name, u.avatar_url AS actor_avatar,
+            t.title AS target_title, t.slug AS target_slug
+     FROM audit_logs a
+     LEFT JOIN users u ON u.id = a.actor_id
+     LEFT JOIN topics t ON a.target_type = 'topic' AND t.id = CAST(a.target_id AS INTEGER)
      ORDER BY a.created_at DESC LIMIT ?`,
     limit,
   );

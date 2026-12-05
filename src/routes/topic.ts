@@ -1,4 +1,6 @@
 import { get, post } from '../router';
+import type { Ctx } from '../types';
+import type { TopicRow } from '../lib/db';
 import {
   createPost,
   createTopic,
@@ -23,7 +25,7 @@ import {
 import { isMuted } from '../lib/db';
 import { buildSidebar } from '../views/layout';
 import { composePage, editPage, errorPage, topicPage } from '../views/pages';
-import { parseIntParam } from '../lib/utils';
+import { parseIntParam, permanentRedirectResponse, topicPath, topicPathById, topicSlugOf } from '../lib/utils';
 import { isStaff } from '../lib/auth';
 import { needsEmailVerification } from '../lib/emailverify';
 import { MAX_IMAGES_PER_POST, countMarkdownImages, extractMediaKeys } from '../lib/uploads';
@@ -41,6 +43,24 @@ get('/t/:id', async (ctx) => {
   const topic = await getTopicRow(ctx.env, id);
   if (!topic || topic.is_deleted) return ctx.html(errorPage(ctx, 404), 404);
 
+  // 老地址 /t/1 收敛到规范地址 /topics/1/标题-slug，分页与排序参数原样带走。
+  // 目标带标题 slug，标题改了会指向新地址，所以不缓存这条 301。
+  return permanentRedirectResponse(canonicalTopicUrl(ctx.url, topic));
+});
+
+/* ------------------------------------------------------------------ 主题详情 */
+
+/**
+ * 规范地址：/topics/{id}/{slug}，带上原有的查询串（sort / page）。
+ * slug 只是可读性装饰，写错或过期都不影响定位，统一 301 到正确的那个。
+ */
+function canonicalTopicUrl(url: URL, topic: { id: number; slug?: string | null; title?: string | null }): string {
+  const qs = url.searchParams.toString();
+  return topicPath(topic) + (qs ? `?${qs}` : '');
+}
+
+async function renderTopicPage(ctx: Ctx, topic: TopicRow): Promise<Response> {
+  const id = topic.id;
   const sort = ctx.query.get('sort') === 'desc' ? 'desc' : 'asc';
   const page = parseIntParam(ctx.query.get('page'), 1);
   const first = await getPosts(ctx.env, id, page, POSTS_PER_PAGE, ctx.user?.id ?? null, 'asc');
@@ -84,6 +104,31 @@ get('/t/:id', async (ctx) => {
       sidebar,
     }),
   );
+}
+
+get('/topics/:id/:slug', async (ctx) => {
+  const id = parseIntParam(ctx.params.id, 0);
+  if (!id) return ctx.html(errorPage(ctx, 404), 404);
+
+  const topic = await getTopicRow(ctx.env, id);
+  if (!topic || topic.is_deleted) return ctx.html(errorPage(ctx, 404), 404);
+
+  // slug 与当前标题不一致（改过标题、手输错）：301 到规范地址，避免同一主题多个 URL。
+  // 不缓存：旧 slug 与现 slug 可能互相跳（标题改回去时），缓存会锁死成回环。
+  if ((ctx.params.slug || '') !== topicSlugOf(topic)) {
+    return permanentRedirectResponse(canonicalTopicUrl(ctx.url, topic));
+  }
+  return renderTopicPage(ctx, topic);
+});
+
+// 少一段 slug 的 /topics/1 同样收敛，避免两套地址并存
+get('/topics/:id', async (ctx) => {
+  const id = parseIntParam(ctx.params.id, 0);
+  if (!id) return ctx.html(errorPage(ctx, 404), 404);
+
+  const topic = await getTopicRow(ctx.env, id);
+  if (!topic || topic.is_deleted) return ctx.html(errorPage(ctx, 404), 404);
+  return permanentRedirectResponse(canonicalTopicUrl(ctx.url, topic));
 });
 
 get('/new', async (ctx) => {
@@ -162,23 +207,25 @@ post('/new', async (ctx) => {
   // 关注该板块的成员：按 3 小时窗口限频，避免大板块刷屏
   await notifyCategoryFollowers(ctx.env, { categoryId: category.id, topicId, authorId: ctx.user.id });
 
-  return ctx.redirect(`/t/${topicId}`, 'compose.success');
+  return ctx.redirect(topic ? topicPath(topic) : topicPathById(topicId, title), 'compose.success');
 });
 
-post('/t/:id/reply', async (ctx) => {
+async function replyHandler(ctx: Ctx): Promise<Response> {
   const id = parseIntParam(ctx.params.id, 0);
-  if (!ctx.user) return ctx.redirect(`/login?next=/t/${id}`);
+  if (!ctx.user) return ctx.redirect(`/login?next=${topicPathById(id)}`);
   if (!canWrite(ctx)) return ctx.html(errorPage(ctx, 403, ctx.t('auth.banned')), 403);
-  if (isMuted(ctx.user)) return ctx.redirect(`/t/${id}`, 'user.muted', 'error');
-  if (needsEmailVerification(ctx.env, ctx.user)) return ctx.redirect(`/t/${id}`, 'email.blocked', 'error');
 
   const topic = await getTopic(ctx.env, id);
   if (!topic || topic.is_deleted) return ctx.html(errorPage(ctx, 404), 404);
+
+  const back = topicPath(topic);
+  if (isMuted(ctx.user)) return ctx.redirect(back, 'user.muted', 'error');
+  if (needsEmailVerification(ctx.env, ctx.user)) return ctx.redirect(back, 'email.blocked', 'error');
   if (topic.is_locked) return ctx.html(errorPage(ctx, 403, ctx.t('error.topicLocked')), 403);
 
   const content = String(ctx.form?.get('content') || '').trim().slice(0, 20000);
-  if (content.length < 2) return ctx.redirect(`/t/${id}`, 'compose.errorContent', 'error');
-  if (countMarkdownImages(content) > MAX_IMAGES_PER_POST) return ctx.redirect(`/t/${id}`, 'compose.errorImages', 'error');
+  if (content.length < 2) return ctx.redirect(back, 'compose.errorContent', 'error');
+  if (countMarkdownImages(content) > MAX_IMAGES_PER_POST) return ctx.redirect(back, 'compose.errorImages', 'error');
 
   const replyToRaw = String(ctx.form?.get('reply_to') || '');
   const replyTo = Number.parseInt(replyToRaw, 10);
@@ -218,8 +265,13 @@ post('/t/:id/reply', async (ctx) => {
 
   const total = topic.reply_count + 2;
   const lastPage = Math.ceil(total / POSTS_PER_PAGE);
-  return ctx.redirect(`/t/${id}?page=${lastPage}#p${postId}`, 'topic.replySuccess');
-});
+  return ctx.redirect(`${back}?page=${lastPage}#p${postId}`, 'topic.replySuccess');
+}
+
+// 新地址用 /topics/:id/reply（POST 不带 slug，语义与 GET 无关，少一段更好维护）
+post('/topics/:id/reply', replyHandler);
+// 旧地址仍在缓存页面 / 已发出的邮件里，保留同一处理函数
+post('/t/:id/reply', replyHandler);
 
 /* ------------------------------------------------------------------ 编辑 */
 
@@ -254,7 +306,9 @@ post('/post/:id/edit', async (ctx) => {
   if (!ctx.user) return ctx.redirect(`/login?next=/post/${postId}/edit`);
   if (ctx.user.id !== post.author_id) return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
   if (ctx.user.status !== 'active') return ctx.html(errorPage(ctx, 403, ctx.t('auth.banned')), 403);
-  if (isMuted(ctx.user)) return ctx.redirect(`/t/${post.topic_id}`, 'user.muted', 'error');
+
+  const topic = await getTopic(ctx.env, post.topic_id);
+  if (isMuted(ctx.user)) return ctx.redirect(topic ? topicPath(topic) : '/', 'user.muted', 'error');
 
   const content = String(ctx.form?.get('content') || '').trim().slice(0, 20000);
   const isOp = post.position === 1;
@@ -287,7 +341,10 @@ post('/post/:id/edit', async (ctx) => {
   if (removedKeys.length) {
     ctx.exec.waitUntil(pruneUnreferencedUploads(ctx.env, removedKeys).catch(() => undefined));
   }
-  return ctx.redirect(`/t/${result.topicId}?page=${pageOfPosition(result.position)}#p${postId}`, 'topic.editSuccess');
+  // 首楼改标题会重算 slug，跳转时带上新的规范地址
+  const editedTopic = await getTopic(ctx.env, result.topicId);
+  const editBack = editedTopic ? topicPath(editedTopic) : topicPathById(result.topicId);
+  return ctx.redirect(`${editBack}?page=${pageOfPosition(result.position)}#p${postId}`, 'topic.editSuccess');
 });
 
 /* ------------------------------------------------------------------ 版务 */
@@ -326,13 +383,15 @@ post('/moderate/topic/:id', async (ctx) => {
       break;
     case 'delete':
       await ctx.env.DB.prepare('UPDATE topics SET is_deleted = 1, updated_at = ? WHERE id = ?').bind(now, id).run();
-      return author && !staff ? ctx.redirect('/', 'admin.topicDeleted') : ctx.redirect(`/t/${id}`, 'admin.topicDeleted');
+      return author && !staff
+        ? ctx.redirect('/', 'admin.topicDeleted')
+        : ctx.redirect(topicPath(topic), 'admin.topicDeleted');
     default:
       return ctx.html(errorPage(ctx, 400, ctx.t('error.badRequest')), 400);
   }
 
   const back = String(ctx.form?.get('back') || '');
-  return ctx.redirect(back.startsWith('/') ? back : `/t/${id}`);
+  return ctx.redirect(back.startsWith('/') ? back : topicPath(topic));
 });
 
 post('/moderate/post/:id', async (ctx) => {
@@ -359,7 +418,8 @@ post('/moderate/post/:id', async (ctx) => {
     ctx.exec.waitUntil(pruneUnreferencedUploads(ctx.env, oldKeys).catch(() => undefined));
   }
 
-  return ctx.redirect(`/t/${target.topic_id}`, 'admin.postDeleted');
+  const targetTopic = await getTopic(ctx.env, target.topic_id);
+  return ctx.redirect(targetTopic ? topicPath(targetTopic) : '/', 'admin.postDeleted');
 });
 
 /* ------------------------------------------------------------------ 兼容：/c/:slug 的预选板块 */

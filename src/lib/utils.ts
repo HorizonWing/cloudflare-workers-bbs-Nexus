@@ -62,6 +62,19 @@ export function redirectResponse(location: string, cookies: string[] = [], statu
   return new Response(null, { status, headers: h });
 }
 
+/**
+ * 永久跳转（规范 URL 迁移用）。
+ *
+ * 故意不缓存：跳转目标带标题 slug，标题改回旧值时，缓存里的旧 301 会和
+ * 新的 301 互相指向对方，形成来回跳。301 本身已足够让搜索引擎收敛地址。
+ */
+export function permanentRedirectResponse(location: string): Response {
+  return new Response(null, {
+    status: 301,
+    headers: { location, 'cache-control': 'no-store' },
+  });
+}
+
 /* ------------------------------------------------------------------ Cookie */
 
 export function parseCookies(header: string | null): Record<string, string> {
@@ -151,6 +164,27 @@ export function slugify(input: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
   return s.slice(0, 60) || 'topic';
+}
+
+/** 主题的规范 slug；历史数据里 slug 为空时按标题现算，保证任何主题都有唯一地址 */
+export function topicSlugOf(topic: { slug?: string | null; title?: string | null }): string {
+  return (topic.slug || '').trim() || slugify(topic.title || '') || 'topic';
+}
+
+/**
+ * 主题的规范路径：/topics/{id}/{slug}
+ *
+ * id 负责定位（改标题后 slug 会变，id 不会），slug 只承载搜索关键词；
+ * 中文标题保留中文原文，地址栏显示可读中文，复制出的原始链接是百分号编码。
+ */
+export function topicPath(topic: { id: number; slug?: string | null; title?: string | null }): string {
+  // 中文 slug 在 HTTP 头与 href 里必须是百分号编码；浏览器地址栏会自动解码显示
+  return `/topics/${topic.id}/${encodeURIComponent(topicSlugOf(topic))}`;
+}
+
+/** 只关心 id / 标题的场景也能拿到带 slug 的链接（列表查询没带 slug 时用） */
+export function topicPathById(id: number, title?: string | null, slug?: string | null): string {
+  return topicPath({ id, slug, title });
 }
 
 /** Markdown → 纯文本（不截断、不加省略号），结构化数据与 meta 用这个 */

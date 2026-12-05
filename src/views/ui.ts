@@ -1,6 +1,6 @@
 import type { Ctx, TopicRow } from '../types';
 import { categoryName, formatRelative } from '../lib/i18n';
-import { escapeHtml as e, hueOf } from '../lib/utils';
+import { escapeHtml as e, hueOf, topicPath } from '../lib/utils';
 
 export const ICONS: Record<string, string> = {
   home: '<path d="M3 10.7 12 3l9 7.7"/><path d="M5.5 9.5V21h13V9.5"/>',
@@ -190,7 +190,7 @@ export function topicRow(ctx: Ctx, topic: TopicRow, opts: { snippet?: string; hi
       <div class="topic-row-head">
         ${catChip(ctx, topic)}${pinned}${featured}${locked}
       </div>
-      <h2 class="topic-row-title"><a href="/t/${topic.id}">${title}</a></h2>
+      <h2 class="topic-row-title"><a href="${topicPath(topic)}">${title}</a></h2>
       ${summary}
       <div class="topic-row-meta">
         <span class="meta-author">${e(author)}</span>

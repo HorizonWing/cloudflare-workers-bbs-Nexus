@@ -65,7 +65,7 @@ async function register(username, email, password) {
 }
 
 function idOf(location) {
-  const m = (location || '').match(/\/t\/(\d+)/);
+  const m = (location || '').match(/\/topics\/(\d+)/);
   return m ? m[1] : '';
 }
 
@@ -82,9 +82,21 @@ async function newTopic(s, { title, content, category, tags }) {
   return idOf(res.headers.get('location'));
 }
 
+/** 主题页的规范地址带 slug，/topics/{id} 会 301；解析出真正要访问的路径 */
+async function topicUrl(s, topicId) {
+  const { res } = await s.get(`/topics/${topicId}`);
+  const loc = res.headers.get('location');
+  return loc ? new URL(loc, BASE).pathname : `/topics/${topicId}`;
+}
+
+async function visitTopic(s, topicId) {
+  const { html } = await s.get(await topicUrl(s, topicId));
+  return html;
+}
+
 async function reply(s, topicId, content) {
-  const { html } = await s.get(`/t/${topicId}`);
-  const res = await s.post(`/t/${topicId}/reply`, { _csrf: tokenFrom(html), content });
+  const html = await visitTopic(s, topicId);
+  const res = await s.post(`/topics/${topicId}/reply`, { _csrf: tokenFrom(html), content });
   console.log('reply', topicId, res.status, res.headers.get('location'));
 }
 
@@ -191,7 +203,9 @@ await like(admin, 2, 'post');
 await like(lin, 5, 'post');
 
 // 浏览量
-for (let i = 0; i < 12; i++) await admin.get(`/t/${t1}`);
-for (let i = 0; i < 7; i++) await admin.get(`/t/${t2}`);
+const t1Url = await topicUrl(admin, t1);
+const t2Url = await topicUrl(admin, t2);
+for (let i = 0; i < 12; i++) await admin.get(t1Url);
+for (let i = 0; i < 7; i++) await admin.get(t2Url);
 
 console.log('demo data ready');
