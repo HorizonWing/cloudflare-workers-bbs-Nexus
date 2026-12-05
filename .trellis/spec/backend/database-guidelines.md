@@ -21,24 +21,37 @@
 
 ### 可见性（强制）
 
-任何读取主题（`topics`）的查询都必须按查看者过滤，否则受限内容会经由旁路泄漏：
+任何读取主题（`topics`）的查询都必须按查看者过滤，否则受限内容会经由旁路泄漏。
+2026-12-05 起有两种口径，**选错会让列表空掉或把受限内容送出去**：
+
+| 口径 | 条件 | 用在哪 |
+|---|---|---|
+| `list` | 只看 `COALESCE(c.visibility,'admin')` | 首页流、`/c/:slug`、搜索、`/tags`、用户主页各 tab、通知 |
+| `strict` | 板块与帖子都要过（参数绑两组） | 详情页、RSS/Atom、sitemap、`/api/topic/:id` |
+
+`list` 的语义：帖子在看得见的板块里就照常出现标题与摘要，帖子自设档位只在点进详情时拦。
 
 ```ts
-// 列表类：传 viewer，内部拼 visibilityWhere
+// 列表类：传 viewer；listTopics/topicsByTag 默认 'list'
 listTopics(env, { ..., viewer: ctx.user })
+listTopics(env, { ..., viewer: null, scope: 'strict' })   // sitemap 这类机器出口
+topicsByTag(env, tag, 1, 30, null, 'strict')              // tag feed
 
 // 手写 SQL：从内核取条件，不要手写档位字符串
-const vis = visibilityWhere(viewer);
+const vis = visibilityWhere(viewer, 'list');
 `... WHERE t.is_deleted = 0${vis.sql ? ` AND ${vis.sql}` : ''}`,
 ...vis.params,
+
+// EXISTS 子查询：第三个参数传别名
+const vis = visibilityWhere(viewer, 'list', { topic: 'vt', category: 'vc' });
 ```
 
 - 判定内核只有 `src/lib/visibility.ts`，档位 `public | member | staff | admin`。
-- 帖子有效可见性 = `COALESCE(topics.visibility, categories.visibility, 'admin')`；查询里必须 `JOIN categories c`，否则 `c.visibility` 不可解析。
+- **`effectiveVisibility()` 是帖子与板块取更严的一档**（`stricter`）。受限板块里写成 public 的帖子，详情页/API 同样会拦。
+- 查询里必须 `JOIN categories c`，否则 `c.visibility` 不可解析。
 - **`total` / 分页计数必须和列表用同一套 `WHERE`**，否则会出现「列表隐藏了但仍占页数」。
 - 匿名用户档位是 `public`（rank 0），不是 -1——用 `IN (...)` 拼条件时相减错误会导致空集合。
 - 详情页要区分「未登录跳登录」与「已登录 403」，所以单条读取不走 SQL 过滤，而是取回后用 `canView(effectiveVisibility(row))` 判定。
-- RSS/Atom、sitemap 是匿名渠道，固定只出 `public`。
 
 ## Common Mistakes
 
