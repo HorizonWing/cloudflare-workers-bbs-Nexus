@@ -150,6 +150,9 @@ html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
   scroll-padding-top: 84px;
+  /* 滚动条常驻留位：长页面出滚动条、短页面不出时，居中的 .container 会左右各跳 5px，
+     表现为「换页时整页变宽 / padding 变大」。overflow-y:scroll 保证每一页宽度一致 */
+  overflow-y: scroll;
 }
 
 body {
@@ -1636,6 +1639,10 @@ h2.side-head {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+}
+/* flex item 的 margin 不会折叠，h1 的 6px 下边距会把整行撑高（其他页头 41px → 这里 47px） */
+.page-head-row > h1 {
+  margin-bottom: 0;
 }
 
 .breadcrumb {
@@ -3765,12 +3772,11 @@ html.lightbox-open body {
   background: color-mix(in srgb, var(--c) 12%, transparent);
   color: var(--c);
 }
-.admin-list .admin-row-stats {
+/* 板块行信息量小，统计列按内容宽度收窄；只作用于板块列表，别改写帖子列表的固定列宽 */
+.admin-list-cats .admin-row-stats {
   width: auto;
   gap: 12px;
-}
-/* 板块行信息量小，平板宽度也保留统计（通用规则在 900px 会隐藏它） */
-.admin-list-cats .admin-row-stats {
+  /* 通用规则在 900px 会隐藏统计，板块行信息少，平板宽度也保留 */
   display: flex;
 }
 .admin-list-cats .admin-row {
@@ -3857,7 +3863,7 @@ html.lightbox-open body {
   .modal .form-grid {
     grid-template-columns: 1fr;
   }
-  .admin-list .admin-row-stats {
+  .admin-list-cats .admin-row-stats {
     display: flex;
   }
   /* 板块行内容少，小屏保持「图标 + 文字 + 统计 + ⋯」一行，不学帖子列表换行 */

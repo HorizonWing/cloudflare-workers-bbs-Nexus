@@ -485,7 +485,7 @@ export function adminCategories(
           <span class="admin-stat"><b>${c.post_count}</b>${e(ctx.t('home.stats.posts'))}</span>
         </div>
         <details class="dropdown row-actions">
-          <summary class="btn btn-ghost btn-xs" aria-label="${e(ctx.t('admin.actions'))}">${icon('more', 15)}</summary>
+          <summary class="btn btn-ghost btn-xs" aria-label="${e(ctx.t('admin.actions'))}">${icon('more', 15)}<span class="row-actions-label">${e(ctx.t('admin.actions'))}</span></summary>
           <div class="dropdown-panel">
             <a class="dropdown-item" href="/admin/categories?edit=${c.id}" data-dialog="catDialog" data-cat="${e(payload)}">${icon('edit', 15)}${e(
               ctx.t('action.edit'),
