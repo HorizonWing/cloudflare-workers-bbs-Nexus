@@ -1,0 +1,3 @@
+{"file": ".trellis/tasks/12-05-topic-visibility/prd.md", "reason": "requirements and acceptance criteria for visibility feature"}
+{"file": ".trellis/tasks/12-05-topic-visibility/design.md", "reason": "data model, decision kernel, all read/write outlet changes"}
+{"file": ".trellis/tasks/12-05-topic-visibility/implement.md", "reason": "execution checklist and bypass self-check list"}
