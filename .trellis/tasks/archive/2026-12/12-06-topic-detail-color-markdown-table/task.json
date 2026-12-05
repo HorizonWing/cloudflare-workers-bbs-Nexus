@@ -1,0 +1,28 @@
+{
+  "id": "topic-detail-color-markdown-table",
+  "name": "topic-detail-color-markdown-table",
+  "title": "帖子详情配色与 Markdown 表格渲染",
+  "description": "修复编辑器（renderMarkdown）不支持 Markdown 表格的问题，并调整帖子详情页配色：正文不设自己的底色，只保留文字层级与引用/代码等局部底色。",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "HorizonWing",
+  "assignee": "HorizonWing",
+  "createdAt": "2026-12-06",
+  "completedAt": "2026-12-06",
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "2a71b97",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "表格渲染（renderMarkdown/plainText/搜索摘要/编辑器按钮/回填脚本）+ 详情正文去底色（:target 改左竖线、引用去实底）。生产已部署 Version 78983efc，生产回填 posts#5 已完成（4 张表），重复执行 0 行。",
+  "meta": {
+    "commit": "2a71b97"
+  }
+}

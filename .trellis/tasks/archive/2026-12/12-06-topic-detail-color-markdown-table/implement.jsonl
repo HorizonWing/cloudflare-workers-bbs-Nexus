@@ -1,0 +1,2 @@
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"markdown 渲染器已有 inline()/flush* 状态机，表格必须复用而不是另写一套解析"}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"改动横跨渲染器/纯文本/视图/前端脚本/样式五层，需按跨层清单核对"}

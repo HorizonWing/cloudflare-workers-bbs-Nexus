@@ -1,0 +1,2 @@
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"核对表格 HTML 在预览/详情/私信/关于页四处输出一致"}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"检查是否重复实现已有的 flush 结算逻辑或表格样式"}
