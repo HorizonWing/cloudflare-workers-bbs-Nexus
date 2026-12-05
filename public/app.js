@@ -902,6 +902,17 @@
       el.selectionEnd = caret;
       el.dispatchEvent(new Event('input'));
       el.focus();
+    } else if (kind === 'table') {
+      // 2×2 空表格：前后补空行，光标落在第一行第一格
+      var pre = el.value.slice(0, start);
+      var lead = pre && !/\n$/.test(pre) ? '\n' : '';
+      var skeleton = lead + '| 列 1 | 列 2 |\n| --- | --- |\n|  |  |\n';
+      el.value = pre + skeleton + el.value.slice(end);
+      var cellCaret = start + lead.length + 2; // 跳过 "| "
+      el.selectionStart = cellCaret;
+      el.selectionEnd = cellCaret;
+      el.dispatchEvent(new Event('input'));
+      el.focus();
     } else if (kind === 'link') {
       var url = window.prompt(btn.getAttribute('data-link-prompt') || 'https://');
       if (!url) return;

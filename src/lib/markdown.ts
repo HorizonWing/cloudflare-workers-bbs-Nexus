@@ -2,9 +2,77 @@ import { escapeHtml } from './utils';
 
 /**
  * 轻量 Markdown 渲染器（安全优先）
- * 支持：标题 / 加粗 / 斜体 / 删除线 / 行内代码 / 代码块 / 链接 / 图片 / 引用 / 有序无序列表 / 分割线 / @提及 / 自动链接
+ * 支持：标题 / 加粗 / 斜体 / 删除线 / 行内代码 / 代码块 / 链接 / 图片 / 引用 / 有序无序列表 /
+ *       分割线 / 表格 / @提及 / 自动链接
  * 策略：先整体 HTML 转义，再生成标签，杜绝 XSS；仅允许 http(s) 与站内链接。
  */
+
+/* ------------------------------------------------------------------ 表格 */
+
+/** 单元格内被转义的竖线（`\|`）先换成私用区字符，避免被当成列分隔符 */
+const CELL_PIPE = '\uE000';
+
+const SEPARATOR_CELL = /^:?-+:?$/;
+
+/** 按未转义的 `|` 切分一行；首尾紧贴的 `|` 只是装饰，去掉 */
+function splitRow(line: string): string[] {
+  const cells: string[] = [];
+  let cur = '';
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '\\' && line[i + 1] === '|') {
+      cur += CELL_PIPE;
+      i++;
+    } else if (ch === '|') {
+      cells.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur);
+  if (cells.length && cells[0].trim() === '') cells.shift();
+  if (cells.length && cells[cells.length - 1].trim() === '') cells.pop();
+  return cells.map((c) => c.trim());
+}
+
+function alignOf(cell: string): '' | 'left' | 'center' | 'right' {
+  const left = cell.startsWith(':');
+  const right = cell.endsWith(':');
+  if (left && right) return 'center';
+  if (right) return 'right';
+  if (left) return 'left';
+  return '';
+}
+
+/**
+ * 判断 `header` + `sep` 是否构成表格开头，返回每列对齐方式。
+ * 约束（依次收紧，避免误判）：
+ *   1. 表头必须是普通文本行 —— 列表项 / 引用 / 标题 / 分割线都可能是「含 | 的一行」；
+ *   2. 表头必须含 `|`，否则 `标题` + `---` 会被当成表格；
+ *   3. 列数与表头一致（GFM 同样要求），这样 `- a | b` 后跟 `---` 不会被误判。
+ */
+function tableAligns(header: string, sep: string): string[] | null {
+  if (!header.includes('|')) return null;
+  if (
+    /^(#{1,4})\s+/.test(header) ||
+    /^(?:---+|\*\*\*+|___+)$/.test(header.trim()) ||
+    /^&gt;/.test(header) ||
+    /^[-*+]\s+/.test(header) ||
+    /^\d+[.)]\s+/.test(header)
+  ) {
+    return null;
+  }
+  const head = splitRow(header);
+  const sepCells = splitRow(sep);
+  if (!head.length || sepCells.length !== head.length) return null;
+  if (!sepCells.every((c) => SEPARATOR_CELL.test(c))) return null;
+  return head.map((_h, i) => alignOf(sepCells[i]));
+}
+
+function alignAttr(align: string): string {
+  return align ? ` style="text-align:${align}"` : '';
+}
 
 function safeUrl(raw: string): string {
   const url = raw.replace(/&amp;/g, '&').replace(/[\s"'<>`]/g, '');
@@ -36,7 +104,8 @@ function inline(text: string): string {
   s = s.replace(/(^|[\s(（,，])@([\p{L}\p{N}_]{2,20})/gu, '$1<a class="mention" href="/u/$2">@$2</a>');
 
   s = s.replace(/\n/g, '<br />');
-  return s;
+  // 单元格里 `\|` 的占位还原成字面竖线（此时已是文本，不再是分隔符）
+  return s.replaceAll(CELL_PIPE, '|');
 }
 
 export function renderMarkdown(input: string): string {
@@ -62,6 +131,8 @@ export function renderMarkdown(input: string): string {
   let paragraph: string[] = [];
   let quote: string[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
+  // 正在收集的表：表头、每列对齐、表体行
+  let table: { aligns: string[]; header: string[]; rows: string[][] } | null = null;
   // 正文标题的相对层级：帖子本身已有 h1，正文从 h2 起
   let lastHeading = 1;
 
@@ -84,14 +155,54 @@ export function renderMarkdown(input: string): string {
       list = null;
     }
   };
+  const flushTable = () => {
+    if (!table) return;
+    const { aligns, header, rows } = table;
+    table = null;
+    // 单元格数量按表头对齐：多出的列丢弃，缺的列留空，避免表格错位
+    const cells = (row: string[], tag: string) =>
+      aligns.map((align, i) => `<${tag}${alignAttr(align)}>${inline(row[i] ?? '')}</${tag}>`).join('');
+    const head = `<thead><tr>${cells(header, 'th')}</tr></thead>`;
+    const body = rows.length ? `<tbody>${rows.map((r) => `<tr>${cells(r, 'td')}</tr>`).join('')}</tbody>` : '';
+    // 窄屏靠 .table-wrap 横向滚动，避免表格撑破正文栏
+    out.push(`<div class="table-wrap"><table class="md-table">${head}${body}</table></div>`);
+  };
   const flushAll = () => {
     flushParagraph();
     flushQuote();
     flushList();
+    flushTable();
   };
 
-  for (const raw of lines) {
-    const line = raw.replace(/\s+$/, '');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].replace(/\s+$/, '');
+
+    // 表格：当前行 + 下一行构成「表头 + 分隔行」时开表；开表后连续的表格行走表体
+    if (!table) {
+      const next = i + 1 < lines.length ? lines[i + 1].replace(/\s+$/, '') : '';
+      const aligns = next ? tableAligns(line, next) : null;
+      if (aligns) {
+        flushAll();
+        table = { aligns, header: splitRow(line), rows: [] };
+        i++; // 跳过分隔行
+        continue;
+      }
+    } else {
+      // 表体行不能是别的块的开头（列表项里也可能出现 `|`，不能被表格吞掉）
+      const isBlockStart =
+        /^@@CB\d+@@$/.test(line) ||
+        /^(#{1,4})\s+/.test(line) ||
+        /^(?:---+|\*\*\*+|___+)$/.test(line.trim()) ||
+        /^&gt;/.test(line) ||
+        /^[-*+]\s+/.test(line) ||
+        /^\d+[.)]\s+/.test(line);
+      const row = !isBlockStart && line.includes('|') ? splitRow(line) : [];
+      if (row.length) {
+        table.rows.push(row);
+        continue;
+      }
+      flushTable();
+    }
 
     const cb = line.match(/^@@CB(\d+)@@$/);
     if (cb) {

@@ -809,6 +809,7 @@ export function composePage(
               data-link-prompt="${e(ctx.t('editor.linkPrompt'))}" data-text-prompt="${e(ctx.t('editor.textPrompt'))}" data-link-invalid="${e(ctx.t('editor.linkInvalid'))}">${icon('link2', 15)}</button>
             <button type="button" class="tool-btn" data-markdown="code" title="${e(ctx.t('editor.code'))}" aria-label="${e(ctx.t('editor.code'))}">${icon('code', 15)}</button>
             <button type="button" class="tool-btn" data-markdown="codeblock" title="${e(ctx.t('editor.codeBlock'))}" aria-label="${e(ctx.t('editor.codeBlock'))}">${icon('codeBlock', 15)}</button>
+            <button type="button" class="tool-btn" data-markdown="table" title="${e(ctx.t('editor.table'))}" aria-label="${e(ctx.t('editor.table'))}">${icon('table', 15)}</button>
             <button type="button" class="tool-btn" data-markdown="quote" title="${e(ctx.t('editor.quote'))}" aria-label="${e(ctx.t('editor.quote'))}">${icon('quote', 15)}</button>
             <button type="button" class="tool-btn" data-markdown="list" title="${e(ctx.t('editor.bulletList'))}" aria-label="${e(ctx.t('editor.bulletList'))}">${icon('listIcon', 15)}</button>
             <button type="button" class="tool-btn" data-markdown="olist" title="${e(ctx.t('editor.orderList'))}" aria-label="${e(ctx.t('editor.orderList'))}">1.</button>
@@ -879,6 +880,7 @@ export function editPage(
               data-link-prompt="${e(ctx.t('editor.linkPrompt'))}" data-text-prompt="${e(ctx.t('editor.textPrompt'))}" data-link-invalid="${e(ctx.t('editor.linkInvalid'))}">${icon('link2', 15)}</button>
       <button type="button" class="tool-btn" data-markdown="code" title="${e(ctx.t('editor.code'))}" aria-label="${e(ctx.t('editor.code'))}">${icon('code', 15)}</button>
       <button type="button" class="tool-btn" data-markdown="codeblock" title="${e(ctx.t('editor.codeBlock'))}" aria-label="${e(ctx.t('editor.codeBlock'))}">${icon('codeBlock', 15)}</button>
+      <button type="button" class="tool-btn" data-markdown="table" title="${e(ctx.t('editor.table'))}" aria-label="${e(ctx.t('editor.table'))}">${icon('table', 15)}</button>
       <button type="button" class="tool-btn" data-markdown="quote" title="${e(ctx.t('editor.quote'))}" aria-label="${e(ctx.t('editor.quote'))}">${icon('quote', 15)}</button>
       <button type="button" class="tool-btn" data-markdown="list" title="${e(ctx.t('editor.bulletList'))}" aria-label="${e(ctx.t('editor.bulletList'))}">${icon('listIcon', 15)}</button>
       <button type="button" class="tool-btn" data-markdown="olist" title="${e(ctx.t('editor.orderList'))}" aria-label="${e(ctx.t('editor.orderList'))}">1.</button>

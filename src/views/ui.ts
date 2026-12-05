@@ -54,6 +54,7 @@ export const ICONS: Record<string, string> = {
   bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7V5Z"/><path d="M7 12h7a3.5 3.5 0 0 1 0 7H7v-7Z"/>',
   italic: '<path d="M15 5h-5"/><path d="M14 19H9"/><path d="M14.5 5 9.5 19"/>',
   codeBlock: '<rect x="3" y="4.5" width="18" height="15" rx="2.2"/><path d="M3 9h18"/><path d="m9.5 12.5-2 2 2 2"/><path d="m14.5 12.5 2 2-2 2"/>',
+  table: '<rect x="3" y="4.5" width="18" height="15" rx="2.2"/><path d="M3 9.5h18M3 14.5h18M9.5 9.5v10M15 9.5v10"/>',
   link2: '<path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 1 0-5.7-5.7l-1.6 1.6"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 1 0 5.7 5.7l1.6-1.6"/>',
   listIcon: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
   quote: '<path d="M9 7H5.5A1.5 1.5 0 0 0 4 8.5V12h4.5V7Z"/><path d="M20 7h-3.5A1.5 1.5 0 0 0 15 8.5V12h4.5V7Z"/><path d="M4 12v5h4.5M15 12v5h4.5"/>',

@@ -183,6 +183,10 @@ export function plainText(markdown: string): string {
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    // 表格：先删掉「只由 - : | 空白组成」的分隔行，再把列分隔符换成空格，
+    // 否则摘要与 JSON-LD 里会留下 `| --- |` 这样的噪声
+    .replace(/^[ \t]*\|?[ \t]*:?-{1,}:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/gm, ' ')
+    .replace(/\|/g, ' ')
     .replace(/[#>*_~`\-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

@@ -43,7 +43,13 @@ export function buildMatchQuery(query: string): string | null {
 /** 把 FTS 的 snippet 转成安全 HTML：先转义，再把标记换成 <mark> */
 export function formatSnippet(raw: string | null | undefined): string {
   if (!raw) return '';
-  const cleaned = raw.replace(/\s+/g, ' ').trim();
+  // 片段取自原始 Markdown，表格会留下 `| 名称 |` 与 `--- | :--:` 这类噪声。
+  // 分隔线只由 - 和 : 组成且至少两个 -，所以 `40-80ms` 这类正文不会被误删。
+  const cleaned = raw
+    .replace(/\|/g, ' ')
+    .replace(/(^|[\s…]):?-{2,}:?(?=[\s…]|$)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!cleaned) return '';
   return escapeHtml(cleaned).split(MARK_START).join('<mark>').split(MARK_END).join('</mark>');
 }
