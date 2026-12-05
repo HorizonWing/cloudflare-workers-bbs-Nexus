@@ -3,7 +3,7 @@ import { popularTags, topicsByTag } from '../lib/db';
 import { tagPage, tagsPage } from '../views/tags';
 
 get('/tags', async (ctx) => {
-  const tags = await popularTags(ctx.env, 60);
+  const tags = await popularTags(ctx.env, 60, ctx.user);
   return ctx.html(tagsPage(ctx, tags));
 });
 

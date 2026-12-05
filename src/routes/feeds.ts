@@ -163,7 +163,8 @@ async function tagFeed(ctx: Ctx, kind: 'rss' | 'atom'): Promise<Response> {
   const tag = (ctx.params.name || '').trim().slice(0, 40);
   if (!tag) return new Response('Not Found', { status: 404 });
 
-  const data = await topicsByTag(ctx.env, tag, 1, 30, null);
+  // 匿名渠道用严格口径：帖子自设档位也要生效，不能把受限帖子的标题送去站外
+  const data = await topicsByTag(ctx.env, tag, 1, 30, null, 'strict');
   const encoded = encodeURIComponent(tag);
   const info: FeedInfo = {
     title: `${ctx.siteName} · #${tag}`,
@@ -183,9 +184,9 @@ get('/tags/:name/feed.atom', (ctx) => tagFeed(ctx, 'atom'));
 get('/sitemap.xml', async (ctx) => {
   const origin = ctx.url.origin;
   const [categories, latest] = await Promise.all([
-    // sitemap 是匿名公开文件：板块与主题都按匿名档位过滤
+    // sitemap 是匿名公开文件：板块与主题都按匿名严格口径过滤
     visibleCategories(ctx.env, null),
-    listTopics(ctx.env, { sort: 'latest', perPage: 500, viewer: null }),
+    listTopics(ctx.env, { sort: 'latest', perPage: 500, viewer: null, scope: 'strict' }),
   ]);
 
   // 只收录近期主题里真正出现过的标签，避免为冷门/历史标签生成入口

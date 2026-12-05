@@ -75,7 +75,7 @@ export async function searchTopics(
   if (!query) return emptyResult(page, perPage, 'fts', 0);
 
   // 可见性条件：FTS 子查询与计数都要拼上，否则命中数会把无权主题算进去
-  const vis = visibilityWhere(viewer);
+  const vis = visibilityWhere(viewer, 'list');
   const visSql = vis.sql ? ` AND ${vis.sql}` : '';
 
   const match = buildMatchQuery(query);
@@ -189,7 +189,7 @@ async function likeSearch(
   const clause = `(t.title LIKE ? ESCAPE '\\' OR t.excerpt LIKE ? ESCAPE '\\'
         OR t.tags LIKE ? ESCAPE '\\' OR p.content LIKE ? ESCAPE '\\')`;
   const filterSql = searchFilterSql(filter);
-  const vis = visibilityWhere(viewer);
+  const vis = visibilityWhere(viewer, 'list');
   const where = `FROM topics t
       JOIN categories c ON c.id = t.category_id
       LEFT JOIN posts p ON p.topic_id = t.id AND p.is_deleted = 0
