@@ -114,6 +114,21 @@
     }
   });
 
+  /* ---------------------------------------------------------------- 发帖：板块切换联动可见性 */
+
+  // 板块默认可见性写在 option 的 data-visibility 上；换板块时把 chips 预选到该档位。
+  // 目标档位不在当前可选集合里时保持用户已选值，交给服务端收敛。
+  var composeCategory = document.getElementById('category');
+  if (composeCategory) {
+    composeCategory.addEventListener('change', function () {
+      var opt = composeCategory.options[composeCategory.selectedIndex];
+      var wanted = opt && opt.getAttribute('data-visibility');
+      if (!wanted) return;
+      var chips = document.querySelectorAll('input[name="visibility"][id^="new-vis-"]');
+      chips.forEach(function (input) { if (input.value === wanted) input.checked = true; });
+    });
+  }
+
   /* ---------------------------------------------------------------- 后台：板块弹窗 */
 
   // 新增与编辑共用同一份表单：打开时按行数据填充，无 JS 时链接自带 ?new=1 / ?edit=id 走服务端渲染。

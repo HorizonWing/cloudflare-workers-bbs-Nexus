@@ -611,6 +611,89 @@ h2.side-head {
   font-size: 12.5px;
   padding: 0 8px;
 }
+/* 可见性分段按钮（chips）：发帖页与详情页操作菜单共用 */
+.vis-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.vis-legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.vis-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.vis-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+.vis-chip:hover {
+  border-color: var(--primary);
+  color: var(--text);
+}
+/* 隐藏原生 radio，但保留可聚焦与可访问性 */
+.vis-chip input[type='radio'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.vis-chip.is-active,
+.vis-chip:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+.vis-chip:has(input:focus-visible),
+.vis-chip:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.vis-chip-sm {
+  padding: 4px 9px;
+  font-size: 12px;
+  gap: 5px;
+}
+.vis-inherit {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.vis-inherit input[type='radio'] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.vis-inherit:hover,
+.vis-inherit:has(input:checked) {
+  color: var(--primary-text);
+  text-decoration: underline;
+}
+
 .dropdown-field-row .btn {
   flex-shrink: 0;
 }

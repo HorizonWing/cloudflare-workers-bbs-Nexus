@@ -7,7 +7,8 @@ import { avatar, catChip, csrfField, emptyState, icon, pagination, roleBadge, to
 import { layout } from './layout';
 import { enabledProviders } from '../lib/oauth';
 import { imgbedEnabled } from '../lib/imgbed';
-import { canPostAt, effectiveVisibility, VISIBILITIES, visibilityLabelKey } from '../lib/visibility';
+import { effectiveVisibility, visibilityLabelKey, type Visibility } from '../lib/visibility';
+import { visibilityChips, visibilityDefaultFor } from './visibility';
 import { normalizeHeadingLevels } from '../lib/markdown';
 import { extractMediaKeys } from '../lib/uploads';
 import { mailConfigured } from '../lib/mail';
@@ -596,22 +597,18 @@ function moderateMenu(ctx: Ctx, topic: TopicRow, isStaffViewer = true): string {
       <button class="dropdown-item ${danger ? 'is-danger' : ''}" type="submit">${icon(iconName, 15)}${e(label)}</button>
     </form>`;
 
-  // 可见性切换：只列当前用户有权发出的档位；板块默认值不可越过
-  const selectable = VISIBILITIES.filter((v) => canPostAt(v, ctx.user));
+  // 可见性切换：samll 尺寸，只列当前用户有权发出的档位；「继承板块」可选
   const visForm = `<form method="post" action="/moderate/topic/${topic.id}" class="dropdown-field">
       ${csrfField(ctx)}
       <input type="hidden" name="action" value="visibility" />
-      <label class="dropdown-label" for="vis-${topic.id}">${e(ctx.t('visibility.label'))}</label>
+      ${visibilityChips(ctx, {
+        selected: effectiveVisibility(topic),
+        idPrefix: `vis-${topic.id}`,
+        size: 'sm',
+        allowInherit: true,
+        inheritSelected: !topic.own_visibility,
+      })}
       <div class="dropdown-field-row">
-        <select class="select select-sm" id="vis-${topic.id}" name="visibility">
-          <option value=""${!topic.own_visibility ? ' selected' : ''}>${e(ctx.t('visibility.inherit'))}</option>
-          ${selectable
-            .map(
-              (v) =>
-                `<option value="${v}"${topic.own_visibility === v ? ' selected' : ''}>${e(ctx.t(visibilityLabelKey(v)))}</option>`,
-            )
-            .join('')}
-        </select>
         <button class="btn btn-outline btn-xs" type="submit">${e(ctx.t('action.save'))}</button>
       </div>
     </form>`;
@@ -765,25 +762,22 @@ export function composePage(
   categories: Category[],
   presetCategory?: string,
   draft?: { title?: string; content?: string; tags?: string; savedAt?: number },
-  /** 正在编辑的帖子自设可见性（空 = 继承板块） */
-  ownVisibility?: string | null,
+  /** 默认选中的可见性（发帖页取板块默认，且不低于 public） */
+  defaultVisibility: Visibility = 'public',
 ): string {
-  // 可选档位：不超出当前用户自身权限；「继承板块」永远可选
-  const selectable = VISIBILITIES.filter((v) => canPostAt(v, ctx.user));
-  const visOptions = [
-    `<option value=""${!ownVisibility ? ' selected' : ''}>${e(ctx.t('visibility.inherit'))}</option>`,
-    ...selectable.map(
-      (v) =>
-        `<option value="${v}"${ownVisibility === v ? ' selected' : ''}>${e(ctx.t(visibilityLabelKey(v)))}</option>`,
-    ),
-  ].join('');
-
   const options = categories
-    .map(
-      (c) =>
-        `<option value="${c.id}" ${presetCategory === c.slug ? 'selected' : ''}>${e(categoryName(c, ctx.locale))}</option>`,
-    )
+    .map((c) => {
+      const vis = visibilityDefaultFor(c.visibility);
+      return `<option value="${c.id}" data-visibility="${e(vis)}" ${
+        presetCategory === c.slug ? 'selected' : ''
+      }>${e(categoryName(c, ctx.locale))}</option>`;
+    })
     .join('');
+
+  const visChips = visibilityChips(ctx, {
+    selected: defaultVisibility,
+    idPrefix: 'new-vis',
+  });
 
   const body = `<div class="compose-wrap">
     <div class="compose-head">
@@ -842,8 +836,7 @@ export function composePage(
         <span class="hint">${e(ctx.t('compose.tagsHint'))}</span>
       </div>
       <div class="field">
-        <label class="label" for="visibility">${e(ctx.t('visibility.label'))}</label>
-        <select class="select" id="visibility" name="visibility">${visOptions}</select>
+        ${visChips}
         <span class="hint">${e(ctx.t('visibility.hint'))}</span>
       </div>
       ${

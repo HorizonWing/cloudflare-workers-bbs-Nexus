@@ -169,12 +169,16 @@ get('/new', async (ctx) => {
 
   // 账号草稿：换设备 / 清缓存后仍能接着写
   const draft = await getDraft(ctx.env, ctx.user.id, 'new');
+  // 默认可见性 = 预选板块的默认值（普通板块即 public）
+  const requested = ctx.query.get('category');
+  const preset = categories.find((c) => c.slug === requested) || categories[0];
   return ctx.html(
     composePage(
       ctx,
       categories,
-      ctx.query.get('category') || undefined,
+      requested || undefined,
       draft ? { title: draft.title, content: draft.content, tags: draft.tags, savedAt: draft.updated_at } : undefined,
+      stricter(effectiveVisibility(null, preset), 'public'),
     ),
   );
 });
@@ -201,14 +205,15 @@ post('/new', async (ctx) => {
   const category = categories.find((c) => c.id === categoryId) || categories[0];
   if (!category) return ctx.html(errorPage(ctx, 400, ctx.t('admin.noPermission')), 400);
 
-  // 帖子可见性：默认继承板块；自选时既不能超出自身权限，也不能低于板块默认
+  // 帖子可见性：必须是自己有权发出的档位；比板块默认更开放的，静默收敛到板块默认。
+  // 显式存用户选中的值（含 public），不再折叠成 NULL —— 需求就是「普通用户默认公开」。
   const categoryVis = effectiveVisibility(null, category);
   let postVisibility: string | null = null;
   if (isVisibility(rawVisibility)) {
-    if (!canPostAt(rawVisibility, ctx.user) || stricter(rawVisibility, categoryVis) !== rawVisibility) {
-      return ctx.html(errorPage(ctx, 400, ctx.t('visibility.tooOpen')), 400);
+    if (!canPostAt(rawVisibility, ctx.user)) {
+      return ctx.html(errorPage(ctx, 403, ctx.t('visibility.denied')), 403);
     }
-    postVisibility = rawVisibility === categoryVis ? null : rawVisibility;
+    postVisibility = stricter(normalizeVisibility(rawVisibility), categoryVis);
   }
 
   const back = (msg: string) => {
