@@ -50,3 +50,25 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 3: 可见性下拉改为竖列表
+<!-- trellis-session: v=2 fp=2bf23c88cbce5dd0 -->
+
+**Date**: 2026-12-05
+**Task**: 可见性下拉改为竖列表
+**Branch**: `main`
+
+### Summary
+
+分段按钮在 208px 下拉面板里会被截断，改为竖列表：每行图标+档位名+对勾，行本身即提交按钮，去掉保存按钮。详情页操作菜单与后台帖子行都换用 visibilityListForm；后台行内面板加宽到 224px 并改为向上展开，避免底部行溢出视口。发帖页仍保留分段按钮。已在浅/深色与中英文下验证，线上部署 Version 1eb78002。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8ffb0d0` | fix(visibility): 下拉里改为竖列表，点击即生效 |
+
+### Status
+
+[OK] **Completed**
