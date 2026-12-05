@@ -45,11 +45,9 @@ async function loadRenderer() {
 }
 
 function d1(sql) {
-  // 走 --file 而不是 --command：SQL 里的空格会让 shell:true 的参数切分出错
-  const dir = mkdtempSync(join(tmpdir(), 'md-backfill-q-'));
-  const file = join(dir, 'query.sql');
-  writeFileSync(file, sql.endsWith(';') ? sql : `${sql};`);
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'cf-bbs', dbFlag, '--json', `--file=${file}`], {
+  // 必须用 --command：wrangler 对 --file 的 SELECT 只回执行摘要，拿不到结果行。
+  // shell 关掉（非 Windows），参数里的空格才不会被再切分一次。
+  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'cf-bbs', dbFlag, '--json', '--command', sql], {
     encoding: 'utf8',
     shell: SHELL,
     maxBuffer: 64 * 1024 * 1024,
@@ -69,9 +67,17 @@ function d1File(file) {
 
 const sqlString = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
-/** 含表格语法：表头行后紧跟分隔行（宽松判断，最终以渲染结果是否变化为准） */
+/** 含表格语法：表头行后紧跟分隔行（宽松判断，最终以渲染结果是否变化为准）。
+ *  历史数据可能是 CRLF（编辑器粘贴），所以按 \r?\n 切行、逐行去尾空白，而不是写死 \n。 */
 function hasTableSyntax(text) {
-  return /^[^\n]*\|[^\n]*\n[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*$/m.test(text || '');
+  if (!text) return false;
+  const lines = String(text).split(/\r?\n/).map((l) => l.replace(/\s+$/, ''));
+  const sepLine = (l) => /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/.test(l) && l.includes('-');
+  for (let i = 0; i < lines.length - 1; i++) {
+    if (!lines[i].includes('|')) continue;
+    if (sepLine(lines[i + 1])) return true;
+  }
+  return false;
 }
 
 async function main() {
