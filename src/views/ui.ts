@@ -1,5 +1,5 @@
 import type { Ctx, TopicRow } from '../types';
-import { categoryName, formatRelative } from '../lib/i18n';
+import { categoryName } from '../lib/i18n';
 import { escapeHtml as e, hueOf, topicPath } from '../lib/utils';
 
 export const ICONS: Record<string, string> = {
@@ -99,16 +99,6 @@ export function catChip(ctx: Ctx, topic: Pick<TopicRow, 'category_slug' | 'categ
     <span class="dot"></span>${e(name)}</a>`;
 }
 
-export function tagList(tags: string | null | undefined, limit = 3): string {
-  if (!tags) return '';
-  return tags
-    .split(',')
-    .filter(Boolean)
-    .slice(0, limit)
-    .map((tag) => `<span class="tag">#${e(tag.trim())}</span>`)
-    .join('');
-}
-
 export function csrfField(ctx: Ctx): string {
   return `<input type="hidden" name="_csrf" value="${e(ctx.csrf)}" />`;
 }
@@ -167,12 +157,15 @@ function highlightText(text: string, terms: string[]): string {
   return html;
 }
 
+/**
+ * 列表中的一行主题：两行结构。
+ * 第一行 = 分类徽标 / 状态标记 + 标题 + 右侧的回复与浏览数；
+ * 第二行 = 一行简介（搜索结果里换成命中的摘要）。不显示作者头像与作者信息。
+ */
 export function topicRow(ctx: Ctx, topic: TopicRow, opts: { snippet?: string; highlight?: string[] } = {}): string {
   const pinned = topic.is_pinned ? `<span class="pill pill-pin">${icon('pin', 11)}${ctx.t('topic.pinned')}</span>` : '';
   const featured = topic.is_featured ? `<span class="pill pill-feature">${icon('sparkles', 11)}${ctx.t('topic.featured')}</span>` : '';
   const locked = topic.is_locked ? `<span class="pill pill-lock">${icon('lock', 11)}</span>` : '';
-  const author = topic.author_name || topic.author_username;
-  const activity = formatRelative(topic.last_post_at, ctx.locale, ctx.t);
   const snippet = opts.snippet || topic.search_snippet;
   const terms = (opts.highlight || []).filter(Boolean);
   const title = terms.length ? highlightText(topic.title, terms) : e(topic.title);
@@ -183,32 +176,16 @@ export function topicRow(ctx: Ctx, topic: TopicRow, opts: { snippet?: string; hi
       : '';
 
   return `<article class="topic-row">
-    <a class="topic-row-avatar" href="/u/${e(topic.author_username)}" aria-label="${e(author)}">
-      ${avatar({ name: author, username: topic.author_username, url: topic.author_avatar, size: 40 })}
-    </a>
-    <div class="topic-row-main">
-      <div class="topic-row-head">
-        ${catChip(ctx, topic)}${pinned}${featured}${locked}
-      </div>
+    <div class="topic-row-line">
+      ${catChip(ctx, topic)}${pinned}${featured}${locked}
       <h2 class="topic-row-title"><a href="${topicPath(topic)}">${title}</a></h2>
-      ${summary}
-      <div class="topic-row-meta">
-        <span class="meta-author">${e(author)}</span>
-        <span class="meta-dot">·</span>
-        <span title="${new Date(topic.created_at).toISOString()}">${e(activity)}</span>
-        ${tagList(topic.tags)}
+      <div class="topic-row-stats">
+        <span class="stat"><span class="stat-num">${topic.reply_count}</span>${ctx.t('topic.replyShort')}</span>
+        <span class="stat-dot">·</span>
+        <span class="stat stat-views"><span class="stat-num">${topic.views}</span>${ctx.t('topic.viewShort')}</span>
       </div>
     </div>
-    <div class="topic-row-stats">
-      <div class="stat-pair">
-        <span class="stat-num">${topic.reply_count}</span>
-        <span class="stat-label">${ctx.t('topic.replyShort')}</span>
-      </div>
-      <div class="stat-pair stat-views">
-        <span class="stat-num">${topic.views}</span>
-        <span class="stat-label">${ctx.t('topic.viewShort')}</span>
-      </div>
-    </div>
+    ${summary}
   </article>`;
 }
 
