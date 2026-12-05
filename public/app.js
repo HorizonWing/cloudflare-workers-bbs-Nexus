@@ -114,6 +114,99 @@
     }
   });
 
+  /* ---------------------------------------------------------------- 后台：板块弹窗 */
+
+  // 新增与编辑共用同一份表单：打开时按行数据填充，无 JS 时链接自带 ?new=1 / ?edit=id 走服务端渲染。
+  var catDialog = document.getElementById('catDialog');
+
+  function fillCatDialog(cat) {
+    if (!catDialog) return;
+    var form = catDialog.querySelector('form.modal-form');
+    if (!form) return;
+    var editing = Boolean(cat && cat.id);
+    form.action = editing ? '/admin/categories/' + cat.id : '/admin/categories';
+
+    var titleEl = catDialog.querySelector('[data-modal-title]');
+    var dialogLabel = editing
+      ? catDialog.getAttribute('data-edit-label')
+      : catDialog.getAttribute('data-new-label');
+    if (titleEl) titleEl.textContent = dialogLabel;
+    if (dialogLabel) catDialog.setAttribute('aria-label', dialogLabel);
+    var submit = catDialog.querySelector('[data-modal-submit]');
+    if (submit) {
+      submit.textContent = editing
+        ? catDialog.getAttribute('data-save-label')
+        : catDialog.getAttribute('data-create-label');
+    }
+
+    ['name', 'name_en', 'slug', 'position', 'description', 'description_en'].forEach(function (key) {
+      var el = form.elements[key];
+      if (!el) return;
+      var value = cat ? cat[key] : '';
+      el.value = value === undefined || value === null ? '' : value;
+    });
+    if (form.elements.icon) form.elements.icon.value = (cat && cat.icon) || 'chat';
+    if (form.elements.color) {
+      form.elements.color.value = cat && /^#[0-9a-f]{6}$/i.test(cat.color) ? cat.color : '#cc785c';
+    }
+    if (form.elements.admin_only) form.elements.admin_only.checked = Boolean(cat && cat.admin_only);
+  }
+
+  function openCatDialog(cat) {
+    if (!catDialog) return;
+    // 收起行内菜单，否则它会浮在遮罩上方
+    document.querySelectorAll('details.dropdown[open]').forEach(function (d) {
+      d.removeAttribute('open');
+    });
+    fillCatDialog(cat);
+    if (typeof catDialog.showModal === 'function') catDialog.showModal();
+    else catDialog.setAttribute('open', '');
+    // 别让焦点落在右上角的关闭按钮上：直接进第一个输入框
+    var first = catDialog.querySelector('.modal-body .input');
+    if (first) first.focus();
+  }
+
+  document.addEventListener('click', function (e) {
+    var trigger = e.target.closest('[data-dialog="catDialog"]');
+    if (!trigger || !catDialog) return;
+    e.preventDefault();
+    var cat = null;
+    var raw = trigger.getAttribute('data-cat');
+    if (raw) {
+      try {
+        cat = JSON.parse(raw);
+      } catch (err) {
+        cat = null;
+      }
+    }
+    openCatDialog(cat);
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!catDialog || !catDialog.contains(e.target)) return;
+    if (!e.target.closest('[data-dialog-close]')) return;
+    e.preventDefault();
+    catDialog.close();
+  });
+
+  if (catDialog) {
+    // 点击遮罩（dialog 自身区域）关闭
+    catDialog.addEventListener('click', function (e) {
+      if (e.target === catDialog) catDialog.close();
+    });
+    // 关闭后复位，避免下次打开残留上一次编辑的值
+    catDialog.addEventListener('close', function () {
+      fillCatDialog(null);
+    });
+    // 服务端已渲染 open（?new=1 / ?edit=id）时，升级为模态以拿到焦点陷阱与 Esc
+    if (catDialog.hasAttribute('open') && typeof catDialog.showModal === 'function') {
+      catDialog.removeAttribute('open');
+      catDialog.showModal();
+      var first = catDialog.querySelector('.modal-body .input, .modal-body .select');
+      if (first) first.focus();
+    }
+  }
+
   /* ---------------------------------------------------------------- likes */
 
   document.addEventListener('submit', function (e) {

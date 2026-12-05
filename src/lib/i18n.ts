@@ -57,6 +57,8 @@ const zh: Record<string, string> = {
   'action.prev': '上一页',
   'action.next': '下一页',
   'action.retry': '重试',
+  'action.edit': '编辑',
+  'action.close': '关闭',
 
   'state.empty': '暂无内容',
   'state.loading': '加载中…',
@@ -624,6 +626,8 @@ const en: Record<string, string> = {
   'action.prev': 'Previous',
   'action.next': 'Next',
   'action.retry': 'Retry',
+  'action.edit': 'Edit',
+  'action.close': 'Close',
 
   'state.empty': 'Nothing here yet',
   'state.loading': 'Loading…',

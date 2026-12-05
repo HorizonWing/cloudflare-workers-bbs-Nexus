@@ -28,11 +28,18 @@ function adminNav(ctx: Ctx, active: string): string {
   </nav>`;
 }
 
-function shell(ctx: Ctx, active: string, title: string, body: string): string {
+/**
+ * 后台页面外框。`headAction` 可选：传了就渲染成「标题 + 右侧操作」一行，
+ * 不传时输出与原先完全一致，其余后台页面不受影响。
+ */
+function shell(ctx: Ctx, active: string, title: string, body: string, headAction?: string): string {
+  const head = headAction
+    ? `<div class="page-head page-head-row"><h1>${e(title)}</h1><div class="page-head-actions">${headAction}</div></div>`
+    : `<div class="page-head"><h1>${e(title)}</h1></div>`;
   return layout(ctx, {
     title: `${ctx.t('admin.title')} · ${title}`,
     noindex: true,
-    body: `<div class="page-head"><h1>${e(title)}</h1></div><div class="admin-grid">${adminNav(ctx, active)}<div class="admin-main">${body}</div></div>`,
+    body: `${head}<div class="admin-grid">${adminNav(ctx, active)}<div class="admin-main">${body}</div></div>`,
   });
 }
 
@@ -341,98 +348,139 @@ export function adminTopics(
   return shell(ctx, 'topics', ctx.t('admin.topics'), body);
 }
 
-export function adminCategories(ctx: Ctx, data: { categories: Category[]; edit?: Category | null }): string {
-  const edit = data.edit;
-  const form = `<form class="card form-card" method="post" action="${edit ? `/admin/categories/${edit.id}` : '/admin/categories'}">
+export function adminCategories(
+  ctx: Ctx,
+  data: { categories: Category[]; edit?: Category | null; isNew?: boolean },
+): string {
+  const edit = data.edit || null;
+  // 弹窗默认关闭；带 ?edit= / ?new=1 进来时（无 JS 回退）直接展开
+  const dialogOpen = Boolean(edit || data.isNew);
+  const title = edit ? ctx.t('admin.editCategory') : ctx.t('admin.newCategory');
+  const submitLabel = edit ? ctx.t('admin.saveCategory') : ctx.t('admin.createCategory');
+
+  const form = `<form class="modal-form" method="post" action="${edit ? `/admin/categories/${edit.id}` : '/admin/categories'}">
       ${csrfField(ctx)}
-      <h2>${e(edit ? ctx.t('admin.editCategory') : ctx.t('admin.newCategory'))}</h2>
-      <div class="form-grid">
-        <div class="field">
-          <label class="label" for="name">${e(ctx.t('admin.categoryName'))}</label>
-          <input class="input" id="name" name="name" required maxlength="40" value="${e(edit?.name || '')}" />
+      <header class="modal-head">
+        <h2 data-modal-title>${e(title)}</h2>
+        <a class="modal-close" href="/admin/categories" data-dialog-close aria-label="${e(ctx.t('action.close'))}">${icon('close', 18)}</a>
+      </header>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field">
+            <label class="label" for="cat_name">${e(ctx.t('admin.categoryName'))}</label>
+            <input class="input" id="cat_name" name="name" required maxlength="40" value="${e(edit?.name || '')}" />
+          </div>
+          <div class="field">
+            <label class="label" for="cat_name_en">${e(ctx.t('admin.categoryNameEn'))}</label>
+            <input class="input" id="cat_name_en" name="name_en" maxlength="40" value="${e(edit?.name_en || '')}" />
+          </div>
+          <div class="field">
+            <label class="label" for="cat_slug">${e(ctx.t('admin.categorySlug'))}</label>
+            <input class="input" id="cat_slug" name="slug" required pattern="[a-z0-9-]+" maxlength="40" value="${e(edit?.slug || '')}" />
+          </div>
+          <div class="field">
+            <label class="label" for="cat_icon">${e(ctx.t('admin.icon'))}</label>
+            <select class="select" id="cat_icon" name="icon">
+              ${['chat', 'code', 'lifebuoy', 'box', 'coffee', 'megaphone', 'fire', 'sparkles']
+                .map((n) => `<option value="${n}" ${edit?.icon === n ? 'selected' : ''}>${n}</option>`)
+                .join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="cat_color">${e(ctx.t('admin.color'))}</label>
+            <input class="input input-color" id="cat_color" name="color" type="color" value="${e(edit?.color || '#cc785c')}" />
+          </div>
+          <div class="field">
+            <label class="label" for="cat_position">${e(ctx.t('admin.position'))}</label>
+            <input class="input" id="cat_position" name="position" type="number" min="0" max="999" value="${edit?.position ?? 0}" />
+          </div>
         </div>
         <div class="field">
-          <label class="label" for="name_en">${e(ctx.t('admin.categoryNameEn'))}</label>
-          <input class="input" id="name_en" name="name_en" maxlength="40" value="${e(edit?.name_en || '')}" />
+          <label class="label" for="cat_description">${e(ctx.t('admin.categoryDesc'))}</label>
+          <input class="input" id="cat_description" name="description" maxlength="160" value="${e(edit?.description || '')}" />
         </div>
         <div class="field">
-          <label class="label" for="slug">${e(ctx.t('admin.categorySlug'))}</label>
-          <input class="input" id="slug" name="slug" required pattern="[a-z0-9-]+" maxlength="40" value="${e(edit?.slug || '')}" />
+          <label class="label" for="cat_description_en">${e(ctx.t('admin.categoryDescEn'))}</label>
+          <input class="input" id="cat_description_en" name="description_en" maxlength="160" value="${e(edit?.description_en || '')}" />
         </div>
-        <div class="field">
-          <label class="label" for="icon">${e(ctx.t('admin.icon'))}</label>
-          <select class="select" id="icon" name="icon">
-            ${['chat', 'code', 'lifebuoy', 'box', 'coffee', 'megaphone', 'fire', 'sparkles']
-              .map((n) => `<option value="${n}" ${edit?.icon === n ? 'selected' : ''}>${n}</option>`)
-              .join('')}
-          </select>
-        </div>
-        <div class="field">
-          <label class="label" for="color">${e(ctx.t('admin.color'))}</label>
-          <input class="input input-color" id="color" name="color" type="color" value="${e(edit?.color || '#cc785c')}" />
-        </div>
-        <div class="field">
-          <label class="label" for="position">${e(ctx.t('admin.position'))}</label>
-          <input class="input" id="position" name="position" type="number" min="0" max="999" value="${edit?.position ?? 0}" />
-        </div>
+        <label class="checkbox"><input type="checkbox" name="admin_only" value="1" ${edit?.admin_only ? 'checked' : ''} /><span>${e(
+          ctx.t('admin.adminOnly'),
+        )}</span></label>
       </div>
-      <div class="field">
-        <label class="label" for="description">${e(ctx.t('admin.categoryDesc'))}</label>
-        <input class="input" id="description" name="description" maxlength="160" value="${e(edit?.description || '')}" />
-      </div>
-      <div class="field">
-        <label class="label" for="description_en">${e(ctx.t('admin.categoryDescEn'))}</label>
-        <input class="input" id="description_en" name="description_en" maxlength="160" value="${e(edit?.description_en || '')}" />
-      </div>
-      <label class="checkbox"><input type="checkbox" name="admin_only" value="1" ${edit?.admin_only ? 'checked' : ''} /><span>${e(
-        ctx.t('admin.adminOnly'),
-      )}</span></label>
-      <div class="form-actions">
-        ${edit ? `<a class="btn btn-ghost" href="/admin/categories">${e(ctx.t('action.cancel'))}</a>` : ''}
-        <button class="btn btn-primary" type="submit">${e(edit ? ctx.t('admin.saveCategory') : ctx.t('admin.createCategory'))}</button>
-      </div>
+      <footer class="modal-foot">
+        <a class="btn btn-ghost" href="/admin/categories" data-dialog-close>${e(ctx.t('action.cancel'))}</a>
+        <button class="btn btn-primary" type="submit" data-modal-submit>${e(submitLabel)}</button>
+      </footer>
     </form>`;
 
+  // 文案走 data-*，前端切换模式时直接复用同一份本地化字符串
+  const dialog = `<dialog class="modal" id="catDialog" aria-label="${e(title)}"${dialogOpen ? ' open' : ''}
+      data-new-label="${e(ctx.t('admin.newCategory'))}" data-edit-label="${e(ctx.t('admin.editCategory'))}"
+      data-create-label="${e(ctx.t('admin.createCategory'))}" data-save-label="${e(ctx.t('admin.saveCategory'))}">
+      ${form}
+    </dialog>`;
+
   const rows = data.categories
-    .map(
-      (c) => `<tr>
-        <td>
-          <div class="table-user">
-            <span class="cat-dot cat-dot-lg" style="--c:${e(c.color || '#cc785c')}"></span>
-            <div><strong>${e(c.name)}</strong><span>${e(c.slug)} · ${e(c.name_en || '')}</span></div>
+    .map((c) => {
+      // 行数据给前端填充弹窗用；无 JS 时链接本身仍会带上 ?edit=id
+      const payload = JSON.stringify({
+        id: c.id,
+        name: c.name,
+        name_en: c.name_en || '',
+        slug: c.slug,
+        icon: c.icon || 'chat',
+        color: c.color || '#cc785c',
+        position: c.position,
+        description: c.description || '',
+        description_en: c.description_en || '',
+        admin_only: c.admin_only ? 1 : 0,
+      });
+      return `<article class="admin-row">
+        <span class="admin-row-cat" style="--c:${e(c.color || '#cc785c')}" aria-hidden="true">${icon(c.icon || 'chat', 20)}</span>
+        <div class="admin-row-main">
+          <a class="admin-row-title" href="/c/${e(c.slug)}">${e(c.name)}</a>
+          <div class="admin-row-meta">
+            <span>${e(c.slug)}${c.name_en ? ` · ${e(c.name_en)}` : ''}</span>
+            <span class="meta-dot">·</span>
+            <span>${e(ctx.t('admin.position'))} ${c.position}</span>
+            ${c.admin_only ? `<span class="pill pill-lock">${icon('lock', 11)}${e(ctx.t('admin.adminOnly'))}</span>` : ''}
           </div>
-        </td>
-        <td class="num">${c.topic_count}</td>
-        <td class="num">${c.post_count}</td>
-        <td class="num">${c.position}</td>
-        <td>
-          <div class="row-inline">
-            <a class="btn btn-ghost btn-xs" href="/admin/categories?edit=${c.id}">${icon('edit', 14)}${e(ctx.t('action.edit'))}</a>
+        </div>
+        <div class="admin-row-stats">
+          <span class="admin-stat"><b>${c.topic_count}</b>${e(ctx.t('home.stats.topics'))}</span>
+          <span class="admin-stat"><b>${c.post_count}</b>${e(ctx.t('home.stats.posts'))}</span>
+        </div>
+        <details class="dropdown row-actions">
+          <summary class="btn btn-ghost btn-xs" aria-label="${e(ctx.t('admin.actions'))}">${icon('more', 15)}</summary>
+          <div class="dropdown-panel">
+            <a class="dropdown-item" href="/admin/categories?edit=${c.id}" data-dialog="catDialog" data-cat="${e(payload)}">${icon('edit', 15)}${e(
+              ctx.t('action.edit'),
+            )}</a>
+            <div class="dropdown-sep"></div>
             <form method="post" action="/admin/categories/${c.id}/delete" data-confirm="${e(ctx.t('admin.confirmDelete'))}">
               ${csrfField(ctx)}
-              <button class="btn btn-ghost btn-xs is-danger" type="submit">${icon('trash', 14)}</button>
+              <button class="dropdown-item is-danger" type="submit">${icon('trash', 15)}${e(ctx.t('action.delete'))}</button>
             </form>
           </div>
-        </td>
-      </tr>`,
-    )
+        </details>
+      </article>`;
+    })
     .join('');
 
-  const body = `<div class="admin-cols admin-cols-wide">
-      <section class="card">
-        <div class="card-head"><h2>${e(ctx.t('admin.categories'))}</h2></div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>${e(ctx.t('admin.categoryName'))}</th><th>${e(ctx.t('home.stats.topics'))}</th><th>${e(
-              ctx.t('home.stats.posts'),
-            )}</th><th>${e(ctx.t('admin.position'))}</th><th></th></tr></thead>
-            <tbody>${rows || `<tr><td colspan="5" class="empty-cell">${e(ctx.t('state.empty'))}</td></tr>`}</tbody>
-          </table>
-        </div>
-      </section>
-      ${form}
-    </div>`;
-  return shell(ctx, 'categories', ctx.t('admin.categories'), body);
+  const body = `<section class="card">
+      <div class="card-head"><h2>${e(ctx.t('admin.categories'))}</h2><span class="muted">${data.categories.length}</span></div>
+      <div class="admin-list admin-list-cats">
+        ${rows || `<div class="empty-cell">${e(ctx.t('state.empty'))}</div>`}
+      </div>
+    </section>
+    ${dialog}`;
+
+  const headAction = `<a class="btn btn-primary btn-sm" href="/admin/categories?new=1" data-dialog="catDialog">${icon(
+    'plus',
+    14,
+  )}${e(ctx.t('admin.newCategory'))}</a>`;
+
+  return shell(ctx, 'categories', ctx.t('admin.categories'), body, headAction);
 }
 
 export function adminReports(

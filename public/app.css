@@ -3340,6 +3340,143 @@ html.lightbox-open body {
 .admin-row .dropdown-panel {
   min-width: 168px;
 }
+
+/* 板块管理：行内图标块 + 右上角新增 + 弹窗表单 */
+.admin-row-cat {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--c) 12%, transparent);
+  color: var(--c);
+}
+.admin-list .admin-row-stats {
+  width: auto;
+  gap: 12px;
+}
+/* 板块行信息量小，平板宽度也保留统计（通用规则在 900px 会隐藏它） */
+.admin-list-cats .admin-row-stats {
+  display: flex;
+}
+.admin-list-cats .admin-row {
+  flex-wrap: nowrap;
+}
+.page-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.modal {
+  width: min(560px, 92vw);
+  max-height: min(86vh, 760px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+/* 无 JS 的 ?new=1 / ?edit=id 回退：没有 showModal 时 dialog[open] 就是普通块 */
+.modal[open] {
+  display: block;
+  margin: auto;
+}
+.modal::backdrop {
+  background: rgba(18, 17, 16, 0.44);
+}
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-head h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+.modal-close:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.modal-body {
+  padding: 18px 20px 4px;
+  overflow-y: auto;
+}
+.modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+@media (max-width: 720px) {
+  .modal {
+    width: 100%;
+    max-width: none;
+    max-height: 88vh;
+    margin: auto 0 0;
+    border-radius: 16px 16px 0 0;
+  }
+  .modal .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-list .admin-row-stats {
+    display: flex;
+  }
+  /* 板块行内容少，小屏保持「图标 + 文字 + 统计 + ⋯」一行，不学帖子列表换行 */
+  .admin-list-cats .admin-row {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 10px;
+    padding-right: 12px;
+  }
+  .admin-list-cats .admin-row-main {
+    min-width: 0;
+  }
+  .admin-list-cats .admin-row-meta {
+    flex-wrap: wrap;
+  }
+  .admin-list-cats .admin-row .row-actions {
+    position: static;
+  }
+  .admin-list-cats .admin-row-cat {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+  .admin-list-cats .admin-row-stats {
+    gap: 8px;
+    font-size: 10.5px;
+  }
+  .admin-list-cats .admin-stat b {
+    font-size: 12px;
+  }
+}
 .admin-filters ~ .pagination,
 .admin-list + .pagination {
   padding: 16px 14px 18px;

@@ -145,7 +145,9 @@ get('/admin/categories', async (ctx) => {
   const categories = await getCategories(ctx.env);
   const editId = parseIntParam(ctx.query.get('edit'), 0);
   const edit = editId ? await getCategoryById(ctx.env, editId) : null;
-  return ctx.html(adminCategories(ctx, { categories, edit }));
+  // ?new=1 / ?edit=id 是弹窗的无 JS 回退入口；正常交互由 app.js 打开弹窗，不改 URL
+  const isNew = !edit && ctx.query.get('new') === '1';
+  return ctx.html(adminCategories(ctx, { categories, edit, isNew }));
 });
 
 function categoryPayload(ctx: any): { ok: boolean; data?: Record<string, any>; error?: string } {
