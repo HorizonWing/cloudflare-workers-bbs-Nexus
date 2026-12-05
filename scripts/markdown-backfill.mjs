@@ -67,8 +67,10 @@ function d1File(file) {
 
 const sqlString = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
-/** 含表格语法：表头行后紧跟分隔行（宽松判断，最终以渲染结果是否变化为准）。
- *  历史数据可能是 CRLF（编辑器粘贴），所以按 \r?\n 切行、逐行去尾空白，而不是写死 \n。 */
+/**
+ * 含需要回填的块语法（表格 / ```chart 图表）。
+ * 最终仍以渲染结果是否变化为准；这里只负责粗筛，避免全表重渲染。
+ */
 function hasTableSyntax(text) {
   if (!text) return false;
   const lines = String(text).split(/\r?\n/).map((l) => l.replace(/\s+$/, ''));
@@ -80,6 +82,11 @@ function hasTableSyntax(text) {
   return false;
 }
 
+/** 含 ```chart 代码块（历史 content_html 里没有 md-chart 占位） */
+function hasChartSyntax(text) {
+  return !!text && /```[ \t]*chart[ \t]*\r?\n/.test(String(text));
+}
+
 async function main() {
   const { renderMarkdown } = await loadRenderer();
   const statements = [];
@@ -89,7 +96,10 @@ async function main() {
     let hit = 0;
     let changed = 0;
     for (const row of rows) {
-      if (!hasTableSyntax(row.text) || String(row.html).includes('<table')) continue;
+      const html = String(row.html);
+      const wantsTable = hasTableSyntax(row.text) && !html.includes('<table');
+      const wantsChart = hasChartSyntax(row.text) && !html.includes('md-chart');
+      if (!wantsTable && !wantsChart) continue;
       hit++;
       const next = renderMarkdown(row.text);
       if (next === row.html) continue;
@@ -100,7 +110,7 @@ async function main() {
       }
       statements.push(`UPDATE ${t.table} SET ${t.html} = ${sqlString(next)} WHERE ${t.label} = ${Number(row.id)};`);
     }
-    console.log(`${t.table}: 扫描 ${rows.length} 行，含表格语法 ${hit} 行，需更新 ${changed} 行`);
+    console.log(`${t.table}: 扫描 ${rows.length} 行，命中 ${hit} 行（表格/图表），需更新 ${changed} 行`);
   }
 
   if (dryRun) {

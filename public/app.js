@@ -1135,6 +1135,7 @@
         .then(function (data) {
           if (!data.ok) return;
           box.innerHTML = data.html || '<p class="muted">—</p>';
+          if (typeof scheduleCharts === 'function') scheduleCharts();
           box.removeAttribute('hidden');
           area.setAttribute('hidden', '');
         })
@@ -1330,4 +1331,294 @@
     if (typeof lightbox.showModal === 'function') lightbox.showModal();
     else lightbox.setAttribute('open', '');
   });
+
+  /* ---------------------------------------------------------------- markdown charts */
+
+  // 服务端渲染 .md-chart 占位（data-chart 是 JSON），这里用原生 SVG 画出来。
+  // 颜色全部用 var(--chart-N) / var(--text-3) 等主题变量，深浅色切换无需重绘。
+
+  var CHART_SERIES = 8;
+
+  function chartColor(i) {
+    return 'var(--chart-' + ((i % CHART_SERIES) + 1) + ')';
+  }
+
+  function chartNum(v) {
+    var abs = Math.abs(v);
+    if (abs >= 1e9) return (v / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+    if (abs >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (abs >= 1e3) return (v / 1e3).toFixed(abs >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k';
+    if (abs >= 1) return String(Math.round(v * 10) / 10);
+    return String(Math.round(v * 100) / 100);
+  }
+
+  /** 取整到 1/2/5×10^n 的刻度，避免 60500 这种轴标签 */
+  function chartScale(min, max, count) {
+    if (min > max) {
+      var t = min;
+      min = max;
+      max = t;
+    }
+    if (min === max) max = min + (min === 0 ? 1 : Math.abs(min) * 0.1);
+    var raw = (max - min) / Math.max(1, count);
+    var mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var norm = raw / mag;
+    var step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+    var lo = Math.floor(min / step) * step;
+    var hi = Math.ceil(max / step) * step;
+    var ticks = [];
+    for (var v = lo; v <= hi + step / 2; v += step) ticks.push(Math.abs(v) < step / 1e6 ? 0 : v);
+    return { min: lo, max: hi, ticks: ticks };
+  }
+
+  function chartSvgEl(name, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (var k in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, k)) el.setAttribute(k, attrs[k]);
+    }
+    return el;
+  }
+
+  function chartText(content, x, y, attrs) {
+    var el = chartSvgEl('text', x == null ? {} : { x: x, y: y });
+    el.style.fill = 'var(--text-3)';
+    el.style.fontSize = '11px';
+    for (var k in attrs || {}) {
+      if (Object.prototype.hasOwnProperty.call(attrs, k)) el.setAttribute(k, attrs[k]);
+    }
+    el.textContent = content;
+    return el;
+  }
+
+  function renderChart(figure) {
+    var canvas = figure.querySelector('.md-chart-canvas');
+    if (!canvas) return;
+    var spec;
+    try {
+      spec = JSON.parse(figure.getAttribute('data-chart') || '');
+    } catch (e) {
+      return;
+    }
+    if (!spec || !spec.x || !spec.series || !spec.series.length) return;
+
+    var width = Math.max(260, Math.floor(canvas.clientWidth || 0));
+    var height = width < 460 ? 220 : 260;
+    var hasRight = spec.series.some(function (s) {
+      return s.axis === 'right';
+    });
+    var padL = 52;
+    var padR = hasRight ? 52 : 16;
+    var padT = 14;
+    var padB = 34;
+    var plotW = Math.max(60, width - padL - padR);
+    var plotH = Math.max(60, height - padT - padB);
+    var n = spec.x.length;
+
+    var leftVals = [];
+    var rightVals = [];
+    spec.series.forEach(function (s) {
+      (s.data || []).forEach(function (v) {
+        if (typeof v !== 'number') return;
+        (s.axis === 'right' ? rightVals : leftVals).push(v);
+      });
+    });
+
+    canvas.textContent = '';
+    var svg = chartSvgEl('svg', {
+      viewBox: '0 0 ' + width + ' ' + height,
+      width: width,
+      height: height,
+      'aria-hidden': 'true',
+      focusable: 'false',
+    });
+
+    var empty = !leftVals.length && !rightVals.length;
+    figure.classList.toggle('is-empty', empty);
+    canvas.setAttribute('data-empty', empty ? '暂无可绘制的数据 / No data' : '');
+    if (empty) {
+      // 标记已处理，避免 MutationObserver 反复触发重绘
+      figure.setAttribute('data-chart-ready', '1');
+      return;
+    }
+
+    function axisScale(vals) {
+      var lo = Math.min.apply(null, vals);
+      var hi = Math.max.apply(null, vals);
+      if (lo > 0) lo = 0;
+      if (hi < 0) hi = 0;
+      return chartScale(lo, hi, 5);
+    }
+    var leftScale = axisScale(leftVals.length ? leftVals : [0, 1]);
+    var rightScale = hasRight ? axisScale(rightVals.length ? rightVals : [0, 1]) : null;
+
+    function yPos(scale, v) {
+      return padT + plotH * (1 - (v - scale.min) / (scale.max - scale.min || 1));
+    }
+
+    // 横向网格 + 左轴刻度
+    leftScale.ticks.forEach(function (t) {
+      var y = yPos(leftScale, t);
+      var line = chartSvgEl('line', { x1: padL, y1: y, x2: padL + plotW, y2: y });
+      line.style.stroke = 'var(--border)';
+      line.style.strokeWidth = '1';
+      if (t !== 0) line.style.strokeDasharray = '3 4';
+      svg.appendChild(line);
+      svg.appendChild(chartText(chartNum(t), padL - 8, y + 4, { 'text-anchor': 'end' }));
+    });
+    if (rightScale) {
+      rightScale.ticks.forEach(function (t) {
+        svg.appendChild(chartText(chartNum(t), padL + plotW + 8, yPos(rightScale, t) + 4, { 'text-anchor': 'start' }));
+      });
+    }
+
+    var xPos;
+    var bandW = plotW / Math.max(1, n);
+    if (spec.type === 'bar') {
+      xPos = function (i) {
+        return padL + bandW * (i + 0.5);
+      };
+    } else {
+      xPos = function (i) {
+        return padL + (n === 1 ? plotW / 2 : (plotW * i) / (n - 1));
+      };
+    }
+
+    // x 轴标签抽稀：每个标签至少 64px，否则隔几个画一个
+    var stride = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 64))));
+    for (var i = 0; i < n; i++) {
+      if (i % stride !== 0) continue;
+      svg.appendChild(chartText(String(spec.x[i]), xPos(i), padT + plotH + 20, { 'text-anchor': 'middle' }));
+    }
+    var base = chartSvgEl('line', { x1: padL, y1: padT + plotH, x2: padL + plotW, y2: padT + plotH });
+    base.style.stroke = 'var(--border-strong)';
+    svg.appendChild(base);
+
+    if (spec.type === 'bar') {
+      var groups = spec.series.length;
+      var barW = Math.max(2, (bandW * 0.72) / groups);
+      spec.series.forEach(function (s, si) {
+        var scale = s.axis === 'right' && rightScale ? rightScale : leftScale;
+        (s.data || []).forEach(function (v, idx) {
+          if (typeof v !== 'number') return;
+          var zero = yPos(scale, 0);
+          var y = yPos(scale, v);
+          var x = xPos(idx) - (bandW * 0.72) / 2 + barW * si;
+          var rect = chartSvgEl('rect', {
+            x: x,
+            y: Math.min(y, zero),
+            width: barW,
+            height: Math.max(1, Math.abs(zero - y)),
+            rx: Math.min(2, barW / 2),
+          });
+          rect.style.fill = chartColor(si);
+          var title = chartSvgEl('title');
+          title.textContent = spec.x[idx] + ' · ' + (s.name || 'series') + ': ' + v.toLocaleString();
+          rect.appendChild(title);
+          svg.appendChild(rect);
+        });
+      });
+    } else {
+      spec.series.forEach(function (s, si) {
+        var scale = s.axis === 'right' && rightScale ? rightScale : leftScale;
+        var d = '';
+        var pen = false;
+        (s.data || []).forEach(function (v, idx) {
+          if (typeof v !== 'number') {
+            pen = false;
+            return;
+          }
+          d += (pen ? 'L' : 'M') + xPos(idx).toFixed(2) + ' ' + yPos(scale, v).toFixed(2) + ' ';
+          pen = true;
+        });
+        if (d) {
+          var path = chartSvgEl('path', { d: d.trim(), fill: 'none' });
+          path.style.stroke = chartColor(si);
+          path.style.strokeWidth = '2';
+          path.style.strokeLinejoin = 'round';
+          path.style.strokeLinecap = 'round';
+          svg.appendChild(path);
+        }
+        (s.data || []).forEach(function (v, idx) {
+          if (typeof v !== 'number') return;
+          var dot = chartSvgEl('circle', { cx: xPos(idx), cy: yPos(scale, v), r: n > 40 ? 2 : 3 });
+          dot.style.fill = chartColor(si);
+          var title = chartSvgEl('title');
+          title.textContent = spec.x[idx] + ' · ' + (s.name || 'series') + ': ' + v.toLocaleString();
+          dot.appendChild(title);
+          svg.appendChild(dot);
+        });
+      });
+    }
+
+    canvas.appendChild(svg);
+
+    // 图例（HTML，便于换行和主题色块）
+    var oldLegend = figure.querySelector('.md-chart-legend');
+    if (oldLegend) oldLegend.remove();
+    var legend = document.createElement('div');
+    legend.className = 'md-chart-legend';
+    spec.series.forEach(function (s, si) {
+      var item = document.createElement('span');
+      item.className = 'md-chart-legend-item';
+      var sw = document.createElement('span');
+      sw.className = 'md-chart-swatch';
+      sw.style.background = chartColor(si);
+      var label = document.createElement('span');
+      label.textContent = s.name || 'series ' + (si + 1);
+      item.appendChild(sw);
+      item.appendChild(label);
+      if (s.axis === 'right') {
+        var note = document.createElement('span');
+        note.className = 'md-chart-legend-note';
+        note.textContent = '(右轴)';
+        item.appendChild(note);
+      }
+      legend.appendChild(item);
+    });
+    canvas.parentNode.insertBefore(legend, canvas);
+
+    figure.setAttribute('data-chart-ready', '1');
+  }
+
+  function renderCharts() {
+    document.querySelectorAll('.md-chart').forEach(function (figure) {
+      // 宽度变了要重绘；首次因宽高未知，等一帧拿到真实宽度
+      var canvas = figure.querySelector('.md-chart-canvas');
+      if (!canvas) return;
+      var w = Math.floor(canvas.clientWidth || 0);
+      if (figure.getAttribute('data-chart-width') === String(w) && figure.hasAttribute('data-chart-ready')) return;
+      figure.setAttribute('data-chart-width', String(w));
+      try {
+        renderChart(figure);
+      } catch (e) {
+        // 坏数据不应该影响正文其余部分
+      }
+    });
+  }
+
+  var chartTimer = 0;
+  function scheduleCharts() {
+    if (chartTimer) return;
+    chartTimer = window.setTimeout(function () {
+      chartTimer = 0;
+      renderCharts();
+    }, 80);
+  }
+
+  renderCharts();
+  window.addEventListener('resize', scheduleCharts);
+  if (typeof ResizeObserver === 'function') {
+    var chartRO = new ResizeObserver(scheduleCharts);
+    document.querySelectorAll('.md-chart-canvas').forEach(function (el) {
+      chartRO.observe(el);
+    });
+  }
+  // 实时预览会把 .preview-box 的 innerHTML 整体替换，只盯这几个容器补画，
+  // 不给整个 body 挂监听（那会让 toast / 弹窗等无关变动都触发一轮扫描）
+  if (typeof MutationObserver === 'function') {
+    var previewMO = new MutationObserver(scheduleCharts);
+    document.querySelectorAll('.preview-box').forEach(function (box) {
+      previewMO.observe(box, { childList: true });
+    });
+  }
 })();

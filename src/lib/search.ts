@@ -46,6 +46,8 @@ export function formatSnippet(raw: string | null | undefined): string {
   // 片段取自原始 Markdown，表格会留下 `| 名称 |` 与 `--- | :--:` 这类噪声。
   // 分隔线只由 - 和 : 组成且至少两个 -，所以 `40-80ms` 这类正文不会被误删。
   const cleaned = raw
+    // 图表块的 JSON 对搜索摘要没有意义，整块丢掉（fence 可能被截断，允许没有结尾）
+    .replace(/```[ \t]*chart[ \t]*\r?\n[\s\S]*?(?:```|$)/gi, ' ')
     .replace(/\|/g, ' ')
     .replace(/(^|[\s…]):?-{2,}:?(?=[\s…]|$)/g, '$1')
     .replace(/\s+/g, ' ')

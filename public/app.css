@@ -41,6 +41,16 @@
   --radius-sm: 8px;
   --radius-lg: 16px;
 
+  /* 图表分类色：与品牌暖色同一族，浅底上互相可区分（色相间隔 ≥ 40°） */
+  --chart-1: #b45c3c;
+  --chart-2: #3f6b42;
+  --chart-3: #2f6f8f;
+  --chart-4: #8a5a06;
+  --chart-5: #6b4e8c;
+  --chart-6: #8c4b5f;
+  --chart-7: #1f6f78;
+  --chart-8: #6f7a22;
+
   --shadow-xs: 0 1px 2px rgba(20, 20, 19, 0.04);
   --shadow-sm: 0 1px 3px rgba(20, 20, 19, 0.07), 0 1px 2px rgba(20, 20, 19, 0.04);
   --shadow-md: 0 12px 32px rgba(20, 20, 19, 0.1);
@@ -96,6 +106,15 @@
     --warn: #e0b871;
     --warn-soft: #2a2113;
 
+    --chart-1: #e8a184;
+    --chart-2: #9dc49a;
+    --chart-3: #82b4d1;
+    --chart-4: #e0b871;
+    --chart-5: #b7a4d8;
+    --chart-6: #d99aae;
+    --chart-7: #7fc7cf;
+    --chart-8: #c2cc7a;
+
     --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
     --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 14px 40px rgba(0, 0, 0, 0.55);
@@ -131,6 +150,15 @@
   --ok-soft: #1a2419;
   --warn: #e0b871;
   --warn-soft: #2a2113;
+
+  --chart-1: #e8a184;
+  --chart-2: #9dc49a;
+  --chart-3: #82b4d1;
+  --chart-4: #e0b871;
+  --chart-5: #b7a4d8;
+  --chart-6: #d99aae;
+  --chart-7: #7fc7cf;
+  --chart-8: #c2cc7a;
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
@@ -2588,6 +2616,64 @@ html.lightbox-open body {
 }
 .md .md-table code {
   white-space: nowrap;
+}
+
+/* 图表：服务端只出占位，SVG 由 app.js 绘制；颜色全走主题变量 */
+.md-chart {
+  margin: 0 0 16px;
+  padding: 14px 14px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.md-chart-title {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.md-chart-canvas {
+  position: relative;
+  width: 100%;
+  min-height: 180px;
+}
+.md-chart-canvas svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.md-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 6px 0 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.md-chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.md-chart-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+.md-chart-legend-note {
+  color: var(--text-3);
+}
+.md-chart.is-empty .md-chart-canvas::after {
+  content: attr(data-empty);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--text-3);
 }
 
 /* ------------------------------------------------------------------ compose */

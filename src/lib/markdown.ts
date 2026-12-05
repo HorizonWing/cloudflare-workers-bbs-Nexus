@@ -108,13 +108,92 @@ function inline(text: string): string {
   return s.replaceAll(CELL_PIPE, '|');
 }
 
+/* ----------------------------------------------------------------- 图表 */
+
+/**
+ * ```chart 代码块：内容是声明式 JSON，服务端只做校验 + 生成占位，
+ * SVG 由 public/app.js 在浏览器里绘制（零依赖，CSP script-src 'self' 下可用）。
+ *
+ * 为什么不在服务端画：content_html 写入即固化，图表样式/算法会迭代，
+ * 固化后的 SVG 无法跟随；占位 + 客户端绘制则历史内容自动获得新样式。
+ * 校验不过时返回 null，调用方退回普通代码块 —— 用户至少能看到原文。
+ */
+
+interface ChartSpec {
+  type: 'line' | 'bar';
+  title?: string;
+  x: string[];
+  series: { name: string; data: (number | null)[]; axis?: 'left' | 'right' }[];
+}
+
+const CHART_TYPES = new Set(['line', 'bar']);
+const MAX_CHART_BYTES = 20000;
+const MAX_CHART_POINTS = 240;
+const MAX_CHART_SERIES = 8;
+
+function parseChartSpec(raw: string): ChartSpec | null {
+  if (!raw || raw.length > MAX_CHART_BYTES) return null;
+  let obj: unknown;
+  try {
+    obj = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  const o = obj as Record<string, unknown>;
+  const type = typeof o.type === 'string' ? o.type.toLowerCase() : '';
+  if (!CHART_TYPES.has(type)) return null;
+
+  const x = o.x;
+  if (!Array.isArray(x) || !x.length || x.length > MAX_CHART_POINTS) return null;
+  const labels = x.map((v) => (typeof v === 'string' || typeof v === 'number' ? String(v) : null));
+  if (labels.some((v) => v === null)) return null;
+
+  const rawSeries = o.series;
+  if (!Array.isArray(rawSeries) || !rawSeries.length || rawSeries.length > MAX_CHART_SERIES) return null;
+  const series: ChartSpec['series'] = [];
+  for (const s of rawSeries) {
+    if (!s || typeof s !== 'object') return null;
+    const rec = s as Record<string, unknown>;
+    if (!Array.isArray(rec.data) || rec.data.length !== labels.length) return null;
+    const data = rec.data.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : null));
+    const name = typeof rec.name === 'string' ? rec.name.slice(0, 60) : '';
+    const axis = rec.axis === 'right' ? 'right' : undefined;
+    series.push({ name, data, axis });
+  }
+  // 至少要有可画的点，避免空图
+  if (!series.some((s) => s.data.some((v) => v !== null))) return null;
+
+  const title = typeof o.title === 'string' ? o.title.slice(0, 120) : '';
+  return { type: type as ChartSpec['type'], ...(title ? { title } : {}), x: labels as string[], series };
+}
+
+function renderChartBlock(lang: string, code: string): string | null {
+  if (lang !== 'chart') return null;
+  const spec = parseChartSpec(code);
+  if (!spec) return null;
+  const json = JSON.stringify(spec);
+  const label = spec.title || spec.series.map((s) => s.name).filter(Boolean).join(' / ') || 'chart';
+  return (
+    `<figure class="md-chart" data-chart="${escapeHtml(json)}">` +
+    (spec.title ? `<figcaption class="md-chart-title">${escapeHtml(spec.title)}</figcaption>` : '') +
+    `<div class="md-chart-canvas" role="img" aria-label="${escapeHtml(label)}"></div>` +
+    `<noscript><pre class="code-block" data-lang="chart"><code>${escapeHtml(json)}</code></pre></noscript>` +
+    `</figure>`
+  );
+}
+
 export function renderMarkdown(input: string): string {
   if (!input) return '';
   let text = input.replace(/\r\n?/g, '\n').replace(/\u0000/g, '').slice(0, 60000);
 
   const codeBlocks: string[] = [];
   text = text.replace(/```([^\n`]*)\n([\s\S]*?)```/g, (_m, lang: string, code: string) => {
-    const idx = codeBlocks.push(`<pre class="code-block" data-lang="${escapeHtml(lang.trim())}"><code>${escapeHtml(code.replace(/\n$/, ''))}</code></pre>`) - 1;
+    const idx =
+      codeBlocks.push(
+        renderChartBlock(lang.trim().toLowerCase(), code) ??
+          `<pre class="code-block" data-lang="${escapeHtml(lang.trim())}"><code>${escapeHtml(code.replace(/\n$/, ''))}</code></pre>`,
+      ) - 1;
     return `\n@@CB${idx}@@\n`;
   });
 

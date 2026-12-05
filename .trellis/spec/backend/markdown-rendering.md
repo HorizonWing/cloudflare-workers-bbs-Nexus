@@ -69,3 +69,42 @@ Markdown 语法进入摘要层会变成噪声（`| 步骤 |`、`--- | ---`）。
 - `:target` 落点提示用 2px 左竖线 + 成对抵消的 padding/margin，不用 `background` / 大阴影。
 - 引用块只有左竖线，没有实底。
 - 允许的局部底色：行内代码（`--surface-3`）、代码块（`--code-bg`）、表头（`--surface-3`）、斑马行（`--surface-2` 45%）。
+
+## 6. 图表块（```chart）
+
+````
+```chart
+{"type":"line","title":"标题","x":["2025-11","2025-12"],
+ "series":[{"name":"A","data":[1,2]},{"name":"B","data":[3,4],"axis":"right"}]}
+```
+````
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `type` | 是 | `line` \| `bar` |
+| `title` | 否 | ≤120 字符 |
+| `x` | 是 | 类目标签数组，≤240 项 |
+| `series[].name` | 否 | 图例名，≤60 字符 |
+| `series[].data` | 是 | 与 `x` 等长；非数字项视为断点（折线断开 / 该柱不画） |
+| `series[].axis` | 否 | `"right"` 时用右侧独立纵轴 |
+
+**服务端只做校验 + 占位，不生成 SVG**：
+
+```html
+<figure class="md-chart" data-chart="<转义后的规范化 JSON>">
+  <figcaption class="md-chart-title">…</figcaption>
+  <div class="md-chart-canvas" role="img" aria-label="…"></div>
+  <noscript><pre class="code-block" data-lang="chart"><code>…</code></pre></noscript>
+</figure>
+```
+
+理由：`content_html` 写入即固化（见 §2）。若把 SVG 画进 HTML，图表样式/算法每次迭代都要回填全部历史数据；占位 + 客户端绘制让历史内容自动跟随。**禁止**在服务端输出 `<script>` 或内联事件。
+
+- 校验失败（非法 JSON / `type` 不支持 / `x` 与 `data` 长度不符 / 无任何数值 / 超限）→ `renderChartBlock` 返回 `null`，回落普通代码块，原文可见。
+- 上限：JSON ≤ 20 KB、`x` ≤ 240 点、`series` ≤ 8 条。
+- 客户端：`public/app.js` 的 `renderChart()`，原生 SVG，零依赖（CSP `script-src 'self'`）。
+- 颜色只用 `--chart-1…6` / `--border` / `--text-3` 等变量，深浅色切换无需重绘。
+- 重绘触发：首次加载、`window.resize`（80 ms 防抖）、`ResizeObserver`、`preview-box` 的 `MutationObserver`、预览按钮回调。`data-chart-width` + `data-chart-ready` 避免重复绘制。
+- CSS 选择器是 `.md-chart`（**不带 `.md` 前缀**），私信气泡 `body_html` 里也能命中。
+- 摘要出口：`plainText()` 删除 ``` 代码块已覆盖；`formatSnippet()` 额外整块剔除 ```chart（fence 可能被截断，允许无结尾）。
+- 回填：`scripts/markdown-backfill.mjs` 同时筛「表格」与「```chart 且 content_html 不含 `md-chart`」。

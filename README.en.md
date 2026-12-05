@@ -38,7 +38,7 @@ Mobile & login page: `docs/screenshots/mobile.png`, `docs/screenshots/login.png`
 
 **Functionality**
 
-- Categories, topics, threaded replies, Markdown (code blocks / quotes / lists / images / @mentions)
+- Categories, topics, threaded replies, Markdown (code blocks / quotes / lists / images / tables / charts / @mentions)
 - **Direct messages**: per-user-pair conversations with a bubble UI, unread badges, mark-as-read on open; banned/muted users cannot send or receive
 - **Tag system**: tag topics when posting; `/tags` tag cloud + `/tags/:name` topic list
 - **Mentions tab**: profile page `?tab=mentions` aggregates topics where the user was mentioned; mentions trigger notifications automatically
@@ -65,6 +65,37 @@ Mobile & login page: `docs/screenshots/mobile.png`, `docs/screenshots/login.png`
 - Complete `zh-CN` / `en-US` dictionaries; server negotiates via `Cookie → user preference → Accept-Language`
 - Category names and descriptions are bilingual fields; one-click language switch in the footer
 - Adding a language: add a dictionary + one `LOCALES` entry in `src/lib/i18n.ts`
+
+---
+
+## Markdown
+
+`src/lib/markdown.ts` is a zero-dependency renderer: the whole input is escaped first, then tags are generated; only `http(s)` and same-site links are allowed.
+
+Headings / bold / italic / strikethrough / inline code / code blocks / links / images / quotes / ordered and unordered lists / horizontal rules / GFM tables / @mentions / autolinks.
+
+**Charts**: a ```chart fenced block holding declarative JSON renders as a line or bar chart (hand-written SVG, no third-party library).
+
+````
+```chart
+{"type":"line","title":"Example","x":["Jan","Feb","Mar"],
+ "series":[{"name":"A","data":[12,30,18]},
+           {"name":"B","data":[4,9,5],"axis":"right"}]}
+```
+````
+
+| Field | Meaning |
+|---|---|
+| `type` | `line` or `bar` |
+| `title` | Optional caption |
+| `x` | Axis labels; every `data` array must match its length |
+| `series[].name` | Legend label |
+| `series[].data` | Numbers; `null` breaks the line / skips the bar |
+| `series[].axis` | `"right"` puts the series on its own right-hand axis |
+
+Invalid JSON or an unsupported shape falls back to a plain code block. Limits: 20 KB, 240 points, 8 series.
+
+> `content_html` is frozen at post time, so after changing the renderer run `npm run md:backfill` for existing posts.
 
 ---
 
