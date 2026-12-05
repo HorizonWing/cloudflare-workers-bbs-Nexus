@@ -1,11 +1,10 @@
 import type { Ctx } from '../types';
 import { get } from '../router';
 import {
-  getCategories,
-  getCategoryBySlug,
   listFeedTopics,
   listTopics,
   topicsByTag,
+  visibleCategories,
   type FeedTopicRow,
   type TopicRow,
 } from '../lib/db';
@@ -139,7 +138,8 @@ get('/feed.atom', (ctx) => siteFeed(ctx, 'atom'));
 /* ------------------------------------------------------------------ 分板块 */
 
 async function categoryFeed(ctx: Ctx, kind: 'rss' | 'atom'): Promise<Response> {
-  const category = await getCategoryBySlug(ctx.env, ctx.params.slug);
+  // feed 是匿名渠道：非公开板块与不存在同等处理
+  const category = (await visibleCategories(ctx.env, null)).find((c) => c.slug === ctx.params.slug);
   if (!category) return new Response('Not Found', { status: 404 });
 
   const topics = await listFeedTopics(ctx.env, { categoryId: category.id, limit: 30 });
@@ -163,7 +163,7 @@ async function tagFeed(ctx: Ctx, kind: 'rss' | 'atom'): Promise<Response> {
   const tag = (ctx.params.name || '').trim().slice(0, 40);
   if (!tag) return new Response('Not Found', { status: 404 });
 
-  const data = await topicsByTag(ctx.env, tag, 1, 30);
+  const data = await topicsByTag(ctx.env, tag, 1, 30, null);
   const encoded = encodeURIComponent(tag);
   const info: FeedInfo = {
     title: `${ctx.siteName} · #${tag}`,
@@ -183,8 +183,9 @@ get('/tags/:name/feed.atom', (ctx) => tagFeed(ctx, 'atom'));
 get('/sitemap.xml', async (ctx) => {
   const origin = ctx.url.origin;
   const [categories, latest] = await Promise.all([
-    getCategories(ctx.env),
-    listTopics(ctx.env, { sort: 'latest', perPage: 500 }),
+    // sitemap 是匿名公开文件：板块与主题都按匿名档位过滤
+    visibleCategories(ctx.env, null),
+    listTopics(ctx.env, { sort: 'latest', perPage: 500, viewer: null }),
   ]);
 
   // 只收录近期主题里真正出现过的标签，避免为冷门/历史标签生成入口

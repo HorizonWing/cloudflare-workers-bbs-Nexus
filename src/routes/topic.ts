@@ -6,7 +6,7 @@ import {
   createTopic,
   editPost,
   getCategoryBySlug,
-  getCategories,
+  getCategoryById,
   getDraft,
   getPostForEdit,
   getPosts,
@@ -22,12 +22,21 @@ import {
   pruneUnreferencedUploads,
   notifyFollowers,
   notifyMentions,
+  visibleCategories,
 } from '../lib/db';
-import { isMuted } from '../lib/db';
+import { isMuted, logAudit } from '../lib/db';
 import { buildSidebar } from '../views/layout';
 import { composePage, editPage, errorPage, topicPage } from '../views/pages';
 import { parseIntParam, permanentRedirectResponse, topicPath } from '../lib/utils';
 import { isStaff } from '../lib/auth';
+import {
+  canView,
+  canPostAt,
+  effectiveVisibility,
+  isVisibility,
+  normalizeVisibility,
+  stricter,
+} from '../lib/visibility';
 import { needsEmailVerification } from '../lib/emailverify';
 import { MAX_IMAGES_PER_POST, countMarkdownImages, extractMediaKeys } from '../lib/uploads';
 
@@ -37,12 +46,29 @@ function canWrite(ctx: { user: { status: string } | null }): boolean {
   return !!ctx.user && ctx.user.status === 'active';
 }
 
+/**
+ * 详情页读取闸门。
+ * 未登录 → 跳登录（保留回跳地址）；已登录但档位不足 → 403，且不查任何正文。
+ */
+function visibilityDenied(ctx: Ctx, topic: TopicRow): Response | null {
+  const vis = effectiveVisibility(topic);
+  if (canView(vis, ctx.user)) return null;
+  if (!ctx.user) {
+    const next = ctx.url.pathname + ctx.url.search;
+    return ctx.redirect(`/login?next=${encodeURIComponent(next)}`);
+  }
+  return ctx.html(errorPage(ctx, 403, ctx.t('visibility.denied')), 403);
+}
+
 get('/t/:id', async (ctx) => {
   const id = parseIntParam(ctx.params.id, 0);
   if (!id) return ctx.html(errorPage(ctx, 404), 404);
 
   const topic = await getTopicRow(ctx.env, id);
   if (!topic || topic.is_deleted) return ctx.html(errorPage(ctx, 404), 404);
+
+  const denied = visibilityDenied(ctx, topic);
+  if (denied) return denied;
 
   // 老地址 /t/1 收敛到规范地址 /topics/1，分页与排序参数原样带走
   return permanentRedirectResponse(canonicalTopicUrl(ctx.url, id));
@@ -76,7 +102,8 @@ async function renderTopicPage(ctx: Ctx, topic: TopicRow): Promise<Response> {
   // 首楼单独取：翻到第二页及以后时，文章正文仍要显示
   const needOp = !posts.some((p) => p.position === 1);
   const [categories, bookmarked, following, opPost] = await Promise.all([
-    getCategories(ctx.env),
+    // 侧栏只列当前查看者可见的板块
+    visibleCategories(ctx.env, ctx.user),
     isBookmarked(ctx.env, ctx.user?.id ?? null, id),
     isFollowing(ctx.env, ctx.user?.id ?? null, id),
     needOp ? getOpPost(ctx.env, id, ctx.user?.id ?? null) : Promise.resolve(null),
@@ -114,6 +141,8 @@ get('/topics/:id/:slug', async (ctx) => {
 
   const topic = await getTopicRow(ctx.env, id);
   if (!topic || topic.is_deleted) return ctx.html(errorPage(ctx, 404), 404);
+  const denied = visibilityDenied(ctx, topic);
+  if (denied) return denied;
   return permanentRedirectResponse(canonicalTopicUrl(ctx.url, id));
 });
 
@@ -123,6 +152,10 @@ get('/topics/:id', async (ctx) => {
 
   const topic = await getTopicRow(ctx.env, id);
   if (!topic || topic.is_deleted) return ctx.html(errorPage(ctx, 404), 404);
+
+  const denied = visibilityDenied(ctx, topic);
+  if (denied) return denied;
+
   return renderTopicPage(ctx, topic);
 });
 
@@ -130,9 +163,8 @@ get('/new', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login?next=/new');
   if (!canWrite(ctx)) return ctx.html(errorPage(ctx, 403, ctx.t('auth.banned')), 403);
 
-  const categories = (await getCategories(ctx.env)).filter(
-    (c) => !c.admin_only || ctx.user!.role === 'admin',
-  );
+  // 只能往自己看得见的板块发帖
+  const categories = await visibleCategories(ctx.env, ctx.user);
   if (!categories.length) return ctx.html(errorPage(ctx, 403, ctx.t('admin.noPermission')), 403);
 
   // 账号草稿：换设备 / 清缓存后仍能接着写
@@ -154,7 +186,7 @@ post('/new', async (ctx) => {
 
   // 站点开启「必须验证邮箱」时，未验证用户只能看不能发
   if (needsEmailVerification(ctx.env, ctx.user)) {
-    const list = (await getCategories(ctx.env)).filter((c) => !c.admin_only || ctx.user!.role === 'admin');
+    const list = await visibleCategories(ctx.env, ctx.user);
     ctx.flash = { type: 'error', text: ctx.t('email.blocked') };
     return ctx.html(composePage(ctx, list), 403);
   }
@@ -163,10 +195,21 @@ post('/new', async (ctx) => {
   const content = String(ctx.form?.get('content') || '').trim();
   const categoryId = Number.parseInt(String(ctx.form?.get('category_id') || ''), 10);
   const rawTags = String(ctx.form?.get('tags') || '');
+  const rawVisibility = String(ctx.form?.get('visibility') || '');
 
-  const categories = (await getCategories(ctx.env)).filter((c) => !c.admin_only || ctx.user!.role === 'admin');
+  const categories = await visibleCategories(ctx.env, ctx.user);
   const category = categories.find((c) => c.id === categoryId) || categories[0];
   if (!category) return ctx.html(errorPage(ctx, 400, ctx.t('admin.noPermission')), 400);
+
+  // 帖子可见性：默认继承板块；自选时既不能超出自身权限，也不能低于板块默认
+  const categoryVis = effectiveVisibility(null, category);
+  let postVisibility: string | null = null;
+  if (isVisibility(rawVisibility)) {
+    if (!canPostAt(rawVisibility, ctx.user) || stricter(rawVisibility, categoryVis) !== rawVisibility) {
+      return ctx.html(errorPage(ctx, 400, ctx.t('visibility.tooOpen')), 400);
+    }
+    postVisibility = rawVisibility === categoryVis ? null : rawVisibility;
+  }
 
   const back = (msg: string) => {
     ctx.flash = { type: 'error', text: msg };
@@ -189,6 +232,7 @@ post('/new', async (ctx) => {
     title,
     content,
     tags,
+    visibility: postVisibility,
   });
 
   const topic = await getTopic(ctx.env, topicId);
@@ -212,6 +256,11 @@ async function replyHandler(ctx: Ctx): Promise<Response> {
 
   const topic = await getTopic(ctx.env, id);
   if (!topic || topic.is_deleted) return ctx.html(errorPage(ctx, 404), 404);
+
+  // 无权查看的主题也不能回复 / 拿回跳地址
+  const topicRow = await getTopicRow(ctx.env, id);
+  const denied = topicRow ? visibilityDenied(ctx, topicRow) : null;
+  if (denied) return denied;
 
   const back = topicPath(topic);
   if (isMuted(ctx.user)) return ctx.redirect(back, 'user.muted', 'error');
@@ -352,6 +401,33 @@ post('/moderate/topic/:id', async (ctx) => {
   const action = String(ctx.form?.get('action') || '');
   const staff = isStaff(ctx.user);
   const author = ctx.user.id === topic.author_id;
+
+  // 改可见性：作者可改自己的帖子，staff 可改任意帖子；一律不得低于板块默认
+  if (action === 'visibility') {
+    if (!staff && !author) return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
+
+    const category = await getCategoryById(ctx.env, topic.category_id);
+    const categoryVis = effectiveVisibility(null, category);
+    const wanted = String(ctx.form?.get('visibility') || '');
+    if (wanted && !isVisibility(wanted)) return ctx.html(errorPage(ctx, 400, ctx.t('error.badRequest')), 400);
+    const target = wanted ? stricter(normalizeVisibility(wanted), categoryVis) : null;
+    if (target && !canPostAt(target, ctx.user)) return ctx.html(errorPage(ctx, 403, ctx.t('visibility.tooOpen')), 403);
+
+    await ctx.env.DB.prepare('UPDATE topics SET visibility = ?, updated_at = ? WHERE id = ?')
+      .bind(target === categoryVis ? null : target, Date.now(), id)
+      .run();
+    await logAudit(ctx.env, {
+      actorId: ctx.user.id,
+      action: 'topic.visibility',
+      targetType: 'topic',
+      targetId: id,
+      detail: target ?? '(inherit)',
+    });
+
+    const back = String(ctx.form?.get('back') || '');
+    return ctx.redirect(back.startsWith('/') ? back : topicPath(topic), 'visibility.saved');
+  }
+
   if (!staff && !(author && action === 'delete')) {
     return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
   }

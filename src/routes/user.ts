@@ -73,15 +73,17 @@ get('/u/:username', async (ctx) => {
   const loadTopics = async (): Promise<TopicRow[]> => {
     switch (tab) {
       case 'replies':
-        return topicsRepliedBy(ctx.env, profile.id, 30);
+        return topicsRepliedBy(ctx.env, profile.id, 30, ctx.user);
       case 'mentions':
-        return topicsMentioning(ctx.env, profile.username, profile.id, 30);
+        return topicsMentioning(ctx.env, profile.username, profile.id, 30, ctx.user);
       case 'bookmarks':
-        return bookmarkedTopics(ctx.env, profile.id, 40);
+        return bookmarkedTopics(ctx.env, profile.id, 40, ctx.user);
       case 'following':
-        return followedTopics(ctx.env, profile.id, 40);
+        return followedTopics(ctx.env, profile.id, 40, ctx.user);
       default:
-        return listTopics(ctx.env, { authorId: profile.id, sort: 'latest', perPage: 30 }).then((r) => r.topics);
+        return listTopics(ctx.env, { authorId: profile.id, sort: 'latest', perPage: 30, viewer: ctx.user }).then(
+          (r) => r.topics,
+        );
     }
   };
 
@@ -241,12 +243,17 @@ get('/notifications', async (ctx) => {
   const activeType = (NOTIFICATION_TYPES as readonly string[]).includes(rawType) ? rawType : '';
 
   const [rows, counts] = await Promise.all([
-    listNotifications(ctx.env, ctx.user.id, {
-      unreadOnly,
-      types: activeType ? [activeType] : undefined,
-      limit: 60,
-    }),
-    notificationTypeCounts(ctx.env, ctx.user.id),
+    listNotifications(
+      ctx.env,
+      ctx.user.id,
+      {
+        unreadOnly,
+        types: activeType ? [activeType] : undefined,
+        limit: 60,
+      },
+      ctx.user,
+    ),
+    notificationTypeCounts(ctx.env, ctx.user.id, ctx.user),
   ]);
 
   // 通知防膨胀：顺手清理超过保留期的已读通知，不阻塞本次渲染
@@ -324,7 +331,7 @@ function notificationsBack(ctx: Ctx): string {
 
 get('/bookmarks', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login?next=/bookmarks');
-  const topics = await bookmarkedTopics(ctx.env, ctx.user.id, 40);
+  const topics = await bookmarkedTopics(ctx.env, ctx.user.id, 40, ctx.user);
   return ctx.html(bookmarksPage(ctx, topics));
 });
 

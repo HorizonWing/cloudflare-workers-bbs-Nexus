@@ -1,13 +1,12 @@
 import { get } from '../router';
 import {
-  getCategories,
-  getCategoryBySlug,
   getTrendingTopics,
   getUserByUsername,
   hasUsers,
   isFollowingCategory,
   listTopics,
   stats as fetchStats,
+  visibleCategories,
 } from '../lib/db';
 import { buildSidebar } from '../views/layout';
 import { aboutPage, categoriesPage, categoryPage, errorPage, homePage, searchPage } from '../views/pages';
@@ -22,11 +21,11 @@ get('/', async (ctx) => {
   const sort = rawSort === 'hot' ? 'hot' : rawSort === 'unanswered' ? 'unanswered' : 'latest';
   const page = parseIntParam(ctx.query.get('page'), 1);
 
-  const categories = await getCategories(ctx.env);
+  const categories = await visibleCategories(ctx.env, ctx.user);
   const [feed, siteStats, trending] = await Promise.all([
-    listTopics(ctx.env, { sort, page, perPage: 20 }),
+    listTopics(ctx.env, { sort, page, perPage: 20, viewer: ctx.user }),
     fetchStats(ctx.env),
-    getTrendingTopics(ctx.env, 5),
+    getTrendingTopics(ctx.env, 5, ctx.user),
   ]);
   const sidebar = await buildSidebar(ctx, categories, trending, siteStats);
 
@@ -44,19 +43,20 @@ get('/', async (ctx) => {
 });
 
 get('/categories', async (ctx) => {
-  const categories = await getCategories(ctx.env);
+  const categories = await visibleCategories(ctx.env, ctx.user);
   return ctx.html(await categoriesPage(ctx, categories));
 });
 
 get('/c/:slug', async (ctx) => {
-  const category = await getCategoryBySlug(ctx.env, ctx.params.slug);
+  const categories = await visibleCategories(ctx.env, ctx.user);
+  const category = categories.find((c) => c.slug === ctx.params.slug) || null;
+  // 板块本身不可见时与不存在同等处理，不泄漏存在性
   if (!category) return ctx.html(errorPage(ctx, 404), 404);
 
   const sort = ctx.query.get('sort') === 'hot' ? 'hot' : 'latest';
   const page = parseIntParam(ctx.query.get('page'), 1);
-  const categories = await getCategories(ctx.env);
   const [feed, sidebar, followingCategory] = await Promise.all([
-    listTopics(ctx.env, { categoryId: category.id, sort, page, perPage: 20 }),
+    listTopics(ctx.env, { categoryId: category.id, sort, page, perPage: 20, viewer: ctx.user }),
     buildSidebar(ctx, categories),
     isFollowingCategory(ctx.env, ctx.user?.id ?? null, category.id),
   ]);
@@ -79,7 +79,7 @@ get('/search', async (ctx) => {
   const page = parseIntParam(ctx.query.get('page'), 1);
 
   // 筛选条件：板块 / 作者 / 时间窗 / 排序
-  const categories = await getCategories(ctx.env);
+  const categories = await visibleCategories(ctx.env, ctx.user);
   const rawCategory = (ctx.query.get('c') || '').trim();
   const category = rawCategory ? categories.find((item) => item.slug === rawCategory) || null : null;
   const authorName = (ctx.query.get('u') || '').trim().slice(0, 40);
@@ -97,7 +97,7 @@ get('/search', async (ctx) => {
   };
 
   const result = q
-    ? await searchTopics(ctx.env, q, { page, perPage: 20, filter, order })
+    ? await searchTopics(ctx.env, q, { page, perPage: 20, filter, order, viewer: ctx.user })
     : { topics: [], total: 0, page: 1, totalPages: 1, mode: 'fts' as const, tookMs: 0 };
 
   return ctx.html(

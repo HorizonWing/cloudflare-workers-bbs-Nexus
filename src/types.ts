@@ -30,6 +30,12 @@ export interface TopicRow extends Topic {
   category_name: string;
   category_name_en: string | null;
   category_color: string | null;
+  /** 有效可见性：COALESCE(topics.visibility, categories.visibility, 'admin') */
+  visibility: string;
+  /** 帖子自身设置（NULL = 继承板块） */
+  own_visibility: string | null;
+  /** 板块默认可见性 */
+  category_visibility: string | null;
   author_username: string;
   author_name: string;
   author_avatar: string | null;

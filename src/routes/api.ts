@@ -10,8 +10,10 @@ import {
   recordUpload,
   isReaction,
   toggleReaction,
+  getTopicRow,
 } from '../lib/db';
 import type { Ctx } from '../types';
+import { canView, effectiveVisibility, normalizeVisibility } from '../lib/visibility';
 import {
   ALLOWED_IMAGE_TYPES,
   UPLOAD_DAILY_QUOTA,
@@ -57,6 +59,13 @@ get('/api/users/suggest', async (ctx) => {
   return ctx.json({ ok: true, users: rows.results ?? [] });
 });
 
+/** 目标主题对当前用户是否可见（点赞/收藏/关注/反应共用） */
+async function topicVisible(ctx: Ctx, topicId: number): Promise<boolean> {
+  const topic = await getTopicRow(ctx.env, topicId);
+  if (!topic || topic.is_deleted) return false;
+  return canView(effectiveVisibility(topic), ctx.user);
+}
+
 post('/api/like', async (ctx) => {
   if (!ctx.user) {
     return wantsJson(ctx) ? ctx.json({ ok: false, error: 'unauthorized' }, 401) : ctx.redirect('/login');
@@ -65,6 +74,16 @@ post('/api/like', async (ctx) => {
   const id = Number.parseInt(String(ctx.form?.get('id') || ''), 10);
   if ((type !== 'post' && type !== 'topic') || !Number.isFinite(id) || id <= 0) {
     return ctx.json({ ok: false, error: 'bad_request' }, 400);
+  }
+
+  // 楼层点赞要回查所属主题的可见性
+  const targetTopicId =
+    type === 'topic'
+      ? id
+      : await ctx.env.DB.prepare('SELECT topic_id FROM posts WHERE id = ?').bind(id).first<{ topic_id: number }>();
+  const topicId = typeof targetTopicId === 'number' ? targetTopicId : targetTopicId?.topic_id;
+  if (!topicId || !(await topicVisible(ctx, topicId))) {
+    return ctx.json({ ok: false, error: 'not_found' }, 404);
   }
 
   const result = await toggleLike(ctx.env, ctx.user.id, type, id);
@@ -85,6 +104,7 @@ post('/api/bookmark', async (ctx) => {
   }
   const topicId = Number.parseInt(String(ctx.form?.get('id') || ''), 10);
   if (!Number.isFinite(topicId) || topicId <= 0) return ctx.json({ ok: false, error: 'bad_request' }, 400);
+  if (!(await topicVisible(ctx, topicId))) return ctx.json({ ok: false, error: 'not_found' }, 404);
 
   const result = await toggleBookmark(ctx.env, ctx.user.id, topicId);
   if (wantsJson(ctx)) return ctx.json({ ok: true, ...result });
@@ -98,6 +118,7 @@ post('/api/follow', async (ctx) => {
   }
   const topicId = Number.parseInt(String(ctx.form?.get('id') || ''), 10);
   if (!Number.isFinite(topicId) || topicId <= 0) return ctx.json({ ok: false, error: 'bad_request' }, 400);
+  if (!(await topicVisible(ctx, topicId))) return ctx.json({ ok: false, error: 'not_found' }, 404);
 
   const result = await toggleFollow(ctx.env, ctx.user.id, topicId);
   if (wantsJson(ctx)) return ctx.json({ ok: true, ...result });
@@ -134,11 +155,12 @@ post('/api/reaction', async (ctx) => {
   if (!Number.isFinite(postId) || postId <= 0) return ctx.json({ ok: false, error: 'bad_request' }, 400);
   if (!isReaction(emoji)) return ctx.json({ ok: false, error: 'bad_request' }, 400);
 
-  // 目标必须存在且未被删除，避免给不存在的楼层挂反应
-  const post = await ctx.env.DB.prepare('SELECT id FROM posts WHERE id = ? AND is_deleted = 0')
+  // 目标必须存在且未被删除，避免给不存在的楼层挂反应；同时回查主题可见性
+  const post = await ctx.env.DB.prepare('SELECT id, topic_id FROM posts WHERE id = ? AND is_deleted = 0')
     .bind(postId)
-    .first<{ id: number }>();
+    .first<{ id: number; topic_id: number }>();
   if (!post) return ctx.json({ ok: false, error: 'not_found' }, 404);
+  if (!(await topicVisible(ctx, post.topic_id))) return ctx.json({ ok: false, error: 'not_found' }, 404);
 
   const result = await toggleReaction(ctx.env, ctx.user.id, postId, emoji);
   return ctx.json({ ok: true, ...result });
@@ -310,6 +332,11 @@ post('/api/report', async (ctx) => {
 
 get('/api/topic/:id', async (ctx) => {
   const id = Number.parseInt(ctx.params.id, 10);
+  // 匿名接口同样按可见性判定；无权时与不存在一致，不暴露档位
+  const row = await getTopicRow(ctx.env, id);
+  if (!row || row.is_deleted || !canView(effectiveVisibility(row), ctx.user)) {
+    return ctx.json({ ok: false, error: 'not_found' }, 404);
+  }
   const topic = await getTopic(ctx.env, id);
   if (!topic) return ctx.json({ ok: false, error: 'not_found' }, 404);
   return ctx.json({
@@ -321,6 +348,7 @@ get('/api/topic/:id', async (ctx) => {
       views: topic.views,
       likes: topic.like_count,
       locked: !!topic.is_locked,
+      visibility: normalizeVisibility(effectiveVisibility(row)),
     },
   });
 });

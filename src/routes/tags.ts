@@ -11,6 +11,6 @@ get('/tags/:name', async (ctx) => {
   const tag = ctx.params.name.trim().slice(0, 40);
   if (!tag) return ctx.redirect('/tags');
   const page = Math.max(1, Number(ctx.query.get('page')) || 1);
-  const data = await topicsByTag(ctx.env, tag, page);
+  const data = await topicsByTag(ctx.env, tag, page, 20, ctx.user);
   return ctx.html(tagPage(ctx, tag, data.topics, data.page, data.totalPages, data.total));
 });

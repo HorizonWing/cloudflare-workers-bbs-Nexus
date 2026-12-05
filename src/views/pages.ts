@@ -7,6 +7,7 @@ import { avatar, catChip, csrfField, emptyState, icon, pagination, roleBadge, to
 import { layout } from './layout';
 import { enabledProviders } from '../lib/oauth';
 import { imgbedEnabled } from '../lib/imgbed';
+import { canPostAt, effectiveVisibility, VISIBILITIES, visibilityLabelKey } from '../lib/visibility';
 import { normalizeHeadingLevels } from '../lib/markdown';
 import { extractMediaKeys } from '../lib/uploads';
 import { mailConfigured } from '../lib/mail';
@@ -248,6 +249,10 @@ export function topicPage(
   const query = new URLSearchParams(data.sort === 'desc' ? { sort: 'desc' } : {});
   // 规范地址只算一次：所有内链、分享链接、canonical 都用同一个
   const tp = topicPath(topic);
+  // 帖子自设可见性（继承时不显示 pill，避免每条都挂一个噪音标签）
+  const visPill = topic.own_visibility
+    ? `<span class="pill pill-vis">${icon('shield', 11)}${e(ctx.t(visibilityLabelKey(effectiveVisibility(topic))))}</span>`
+    : '';
 
   // 首楼 = 文章正文；其余楼层 = 评论区。翻页 / 倒序后首楼不一定在
   // 当前页的列表里，所以按 position 判定而不是按数组下标。
@@ -264,6 +269,7 @@ export function topicPage(
         ${topic.is_pinned ? `<span class="pill pill-pin">${icon('pin', 11)}${e(ctx.t('topic.pinned'))}</span>` : ''}
         ${topic.is_featured ? `<span class="pill pill-feature">${icon('sparkles', 11)}${e(ctx.t('topic.featured'))}</span>` : ''}
         ${topic.is_locked ? `<span class="pill pill-lock">${icon('lock', 11)}${e(ctx.t('topic.locked'))}</span>` : ''}
+        ${visPill}
       </div>
       <h1>${e(topic.title)}</h1>
       <div class="topic-submeta">
@@ -300,7 +306,7 @@ export function topicPage(
               ${topic.is_locked ? '' : `<a class="btn btn-primary btn-xs topic-reply-btn" href="#replyForm">${icon('reply', 14)}${e(ctx.t('topic.reply'))}</a>`}`
               : `<a class="btn btn-ghost btn-xs" href="/login?next=${tp}">${e(ctx.t('nav.login'))}</a>`
           }
-          ${canModerate ? moderateMenu(ctx, topic) : ''}
+          ${canModerate || ctx.user?.id === topic.author_id ? moderateMenu(ctx, topic, canModerate) : ''}
         </div>
       </div>
     </header>`;
@@ -582,7 +588,7 @@ function reactionBar(ctx: Ctx, postId: number, reactions: { emoji: string; count
   </div>`;
 }
 
-function moderateMenu(ctx: Ctx, topic: TopicRow): string {
+function moderateMenu(ctx: Ctx, topic: TopicRow, isStaffViewer = true): string {
   const action = (name: string, label: string, iconName: string, danger = false) =>
     `<form method="post" action="/moderate/topic/${topic.id}">
       ${csrfField(ctx)}
@@ -590,13 +596,39 @@ function moderateMenu(ctx: Ctx, topic: TopicRow): string {
       <button class="dropdown-item ${danger ? 'is-danger' : ''}" type="submit">${icon(iconName, 15)}${e(label)}</button>
     </form>`;
 
+  // 可见性切换：只列当前用户有权发出的档位；板块默认值不可越过
+  const selectable = VISIBILITIES.filter((v) => canPostAt(v, ctx.user));
+  const visForm = `<form method="post" action="/moderate/topic/${topic.id}" class="dropdown-field">
+      ${csrfField(ctx)}
+      <input type="hidden" name="action" value="visibility" />
+      <label class="dropdown-label" for="vis-${topic.id}">${e(ctx.t('visibility.label'))}</label>
+      <div class="dropdown-field-row">
+        <select class="select select-sm" id="vis-${topic.id}" name="visibility">
+          <option value=""${!topic.own_visibility ? ' selected' : ''}>${e(ctx.t('visibility.inherit'))}</option>
+          ${selectable
+            .map(
+              (v) =>
+                `<option value="${v}"${topic.own_visibility === v ? ' selected' : ''}>${e(ctx.t(visibilityLabelKey(v)))}</option>`,
+            )
+            .join('')}
+        </select>
+        <button class="btn btn-outline btn-xs" type="submit">${e(ctx.t('action.save'))}</button>
+      </div>
+    </form>`;
+
   return `<details class="dropdown moderate-menu">
       <summary class="btn btn-ghost btn-xs">${icon('settings', 14)}${e(ctx.t('admin.actions'))}</summary>
       <div class="dropdown-panel">
-        ${topic.is_pinned ? action('unpin', ctx.t('topic.unpin'), 'pin') : action('pin', ctx.t('topic.pin'), 'pin')}
+        ${visForm}
+        <div class="dropdown-sep"></div>
+        ${
+          isStaffViewer
+            ? `${topic.is_pinned ? action('unpin', ctx.t('topic.unpin'), 'pin') : action('pin', ctx.t('topic.pin'), 'pin')}
         ${topic.is_locked ? action('unlock', ctx.t('topic.unlock'), 'unlock') : action('lock', ctx.t('topic.lock'), 'lock')}
         ${action('feature', ctx.t('topic.featured'), 'sparkles')}
-        <div class="dropdown-sep"></div>
+        <div class="dropdown-sep"></div>`
+            : ''
+        }
         ${action('delete', ctx.t('topic.delete'), 'trash', true)}
       </div>
     </details>`;
@@ -733,13 +765,23 @@ export function composePage(
   categories: Category[],
   presetCategory?: string,
   draft?: { title?: string; content?: string; tags?: string; savedAt?: number },
+  /** 正在编辑的帖子自设可见性（空 = 继承板块） */
+  ownVisibility?: string | null,
 ): string {
+  // 可选档位：不超出当前用户自身权限；「继承板块」永远可选
+  const selectable = VISIBILITIES.filter((v) => canPostAt(v, ctx.user));
+  const visOptions = [
+    `<option value=""${!ownVisibility ? ' selected' : ''}>${e(ctx.t('visibility.inherit'))}</option>`,
+    ...selectable.map(
+      (v) =>
+        `<option value="${v}"${ownVisibility === v ? ' selected' : ''}>${e(ctx.t(visibilityLabelKey(v)))}</option>`,
+    ),
+  ].join('');
+
   const options = categories
     .map(
       (c) =>
-        `<option value="${c.id}" ${presetCategory === c.slug ? 'selected' : ''}>${e(categoryName(c, ctx.locale))}${
-          c.admin_only && ctx.user?.role !== 'admin' ? ' (read only)' : ''
-        }</option>`,
+        `<option value="${c.id}" ${presetCategory === c.slug ? 'selected' : ''}>${e(categoryName(c, ctx.locale))}</option>`,
     )
     .join('');
 
@@ -798,6 +840,11 @@ export function composePage(
         <label class="label" for="tags">${e(ctx.t('compose.tags'))}</label>
         <input class="input" id="tags" name="tags" type="text" maxlength="80" value="${e(draft?.tags || '')}" placeholder="discussion, feedback" />
         <span class="hint">${e(ctx.t('compose.tagsHint'))}</span>
+      </div>
+      <div class="field">
+        <label class="label" for="visibility">${e(ctx.t('visibility.label'))}</label>
+        <select class="select" id="visibility" name="visibility">${visOptions}</select>
+        <span class="hint">${e(ctx.t('visibility.hint'))}</span>
       </div>
       ${
         draft

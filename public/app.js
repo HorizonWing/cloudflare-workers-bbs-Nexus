@@ -149,7 +149,7 @@
     if (form.elements.color) {
       form.elements.color.value = cat && /^#[0-9a-f]{6}$/i.test(cat.color) ? cat.color : '#cc785c';
     }
-    if (form.elements.admin_only) form.elements.admin_only.checked = Boolean(cat && cat.admin_only);
+    if (form.elements.visibility) form.elements.visibility.value = (cat && cat.visibility) || 'public';
   }
 
   function openCatDialog(cat) {

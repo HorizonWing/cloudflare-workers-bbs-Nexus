@@ -1,6 +1,8 @@
 import type { Env } from '../env';
 import type { TopicRow } from '../types';
+import type { User } from './types';
 import { all, first, getTopicsByIds, searchFilterSql, type SearchFilter } from './db';
+import { visibilityWhere } from './visibility';
 import { escapeHtml } from './utils';
 
 /**
@@ -53,16 +55,28 @@ function emptyResult(page: number, perPage: number, mode: 'fts' | 'like', tookMs
 export async function searchTopics(
   env: Env,
   rawQuery: string,
-  opts: { page?: number; perPage?: number; filter?: SearchFilter; order?: 'relevance' | 'latest' } = {},
+  opts: {
+    page?: number;
+    perPage?: number;
+    filter?: SearchFilter;
+    order?: 'relevance' | 'latest';
+    /** 查看者；不传 = 匿名，只搜 public */
+    viewer?: User | null;
+  } = {},
 ): Promise<SearchResult> {
   const query = (rawQuery || '').trim().slice(0, 80);
   const page = Math.max(1, opts.page || 1);
   const perPage = Math.min(Math.max(opts.perPage || 20, 1), 50);
   const filter = opts.filter || {};
   const order = opts.order === 'latest' ? 'latest' : 'relevance';
+  const viewer = opts.viewer ?? null;
   const started = Date.now();
 
   if (!query) return emptyResult(page, perPage, 'fts', 0);
+
+  // 可见性条件：FTS 子查询与计数都要拼上，否则命中数会把无权主题算进去
+  const vis = visibilityWhere(viewer);
+  const visSql = vis.sql ? ` AND ${vis.sql}` : '';
 
   const match = buildMatchQuery(query);
   if (match) {
@@ -75,13 +89,15 @@ export async function searchTopics(
                 snippet(search_index, 1, ?, ?, '…', 18) AS snip
            FROM search_index
           WHERE search_index MATCH ?
-            AND topic_id IN (SELECT t.id FROM topics t WHERE t.is_deleted = 0${filterSql.sql})
+            AND topic_id IN (SELECT t.id FROM topics t JOIN categories c ON c.id = t.category_id
+                             WHERE t.is_deleted = 0${filterSql.sql}${visSql})
           ORDER BY score ASC
           LIMIT ?`,
         MARK_START,
         MARK_END,
         match,
         ...filterSql.params,
+        ...vis.params,
         FTS_ROW_LIMIT,
       );
 
@@ -102,9 +118,11 @@ export async function searchTopics(
           env,
           `SELECT COUNT(DISTINCT topic_id) AS n FROM search_index
             WHERE search_index MATCH ?
-              AND topic_id IN (SELECT t.id FROM topics t WHERE t.is_deleted = 0${filterSql.sql})`,
+              AND topic_id IN (SELECT t.id FROM topics t JOIN categories c ON c.id = t.category_id
+                               WHERE t.is_deleted = 0${filterSql.sql}${visSql})`,
           match,
           ...filterSql.params,
+          ...vis.params,
         );
         const total = countRow?.n ?? ordered.length;
 
@@ -122,7 +140,7 @@ export async function searchTopics(
         }
 
         const pageIds = ordered.slice((page - 1) * perPage, page * perPage).map((r) => r.id);
-        const topics = await getTopicsByIds(env, pageIds);
+        const topics = await getTopicsByIds(env, pageIds, viewer);
         const byId = new Map(topics.map((t) => [t.id, t]));
 
         return {
@@ -148,7 +166,7 @@ export async function searchTopics(
     }
   }
 
-  return likeSearch(env, query, page, perPage, started, filter, order);
+  return likeSearch(env, query, page, perPage, started, filter, order, viewer);
 }
 
 async function likeSearch(
@@ -160,6 +178,7 @@ async function likeSearch(
   filter: SearchFilter = {},
   // LIKE 兜底没有相关度分数，两种排序在这里等价，保留参数只为对齐调用签名
   _order: 'relevance' | 'latest' = 'latest',
+  viewer: User | null = null,
 ): Promise<SearchResult> {
   // 多词时按 AND 组合，词内对标题/摘要/标签/正文做 OR
   const terms = query
@@ -170,15 +189,17 @@ async function likeSearch(
   const clause = `(t.title LIKE ? ESCAPE '\\' OR t.excerpt LIKE ? ESCAPE '\\'
         OR t.tags LIKE ? ESCAPE '\\' OR p.content LIKE ? ESCAPE '\\')`;
   const filterSql = searchFilterSql(filter);
+  const vis = visibilityWhere(viewer);
   const where = `FROM topics t
+      JOIN categories c ON c.id = t.category_id
       LEFT JOIN posts p ON p.topic_id = t.id AND p.is_deleted = 0
      WHERE t.is_deleted = 0
-       AND ${terms.map(() => clause).join(' AND ')}${filterSql.sql}`;
+       AND ${terms.map(() => clause).join(' AND ')}${filterSql.sql}${vis.sql ? ` AND ${vis.sql}` : ''}`;
   const params = terms.flatMap((term) => {
     const pattern = `%${term.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
     return [pattern, pattern, pattern, pattern];
   });
-  params.push(...(filterSql.params as string[]));
+  params.push(...(filterSql.params as string[]), ...vis.params);
 
   // LIKE 兜底没有相关度分数，默认按最近活动倒序；relevance 与 latest 在此等价
   const [rows, countRow] = await Promise.all([
@@ -193,7 +214,7 @@ async function likeSearch(
   ]);
 
   const ids = rows.map((r) => Number(r.id));
-  const topics = await getTopicsByIds(env, ids);
+  const topics = await getTopicsByIds(env, ids, viewer);
   const total = countRow?.n ?? topics.length;
 
   return {

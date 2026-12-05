@@ -12,6 +12,7 @@ import {
 import { adminAudit, adminCategories, adminOverview, adminReports, adminSettings, adminTopics, adminUsers } from '../views/admin';
 import { errorPage } from '../views/pages';
 import { isAdmin, isStaff } from '../lib/auth';
+import { isVisibility, normalizeVisibility, stricter } from '../lib/visibility';
 import { parseIntParam } from '../lib/utils';
 import { extractMediaKeys } from '../lib/uploads';
 import type { User } from '../lib/types';
@@ -160,11 +161,27 @@ function categoryPayload(ctx: any): { ok: boolean; data?: Record<string, any>; e
   const colorRaw = String(ctx.form?.get('color') || '#cc785c');
   const color = /^#[0-9a-fA-F]{6}$/.test(colorRaw) ? colorRaw : '#cc785c';
   const position = Number.parseInt(String(ctx.form?.get('position') || '0'), 10);
-  const admin_only = ctx.form?.get('admin_only') ? 1 : 0;
+  const rawVisibility = String(ctx.form?.get('visibility') || '');
+  const visibility = isVisibility(rawVisibility) ? rawVisibility : 'public';
 
   if (!name) return { ok: false, error: ctx.t('error.badRequest') };
   if (!/^[a-z0-9-]{2,40}$/.test(slug)) return { ok: false, error: ctx.t('error.badRequest') };
-  return { ok: true, data: { name, name_en, slug, description, description_en, icon, color, position: Number.isFinite(position) ? position : 0, admin_only } };
+  return {
+    ok: true,
+    data: {
+      name,
+      name_en,
+      slug,
+      description,
+      description_en,
+      icon,
+      color,
+      position: Number.isFinite(position) ? position : 0,
+      visibility,
+      // admin_only 保留为兼容镜像：旧代码 / 旧数据读这一列
+      admin_only: visibility === 'admin' ? 1 : 0,
+    },
+  };
 }
 
 post('/admin/categories', async (ctx) => {
@@ -178,10 +195,10 @@ post('/admin/categories', async (ctx) => {
   if (exists) return ctx.redirect('/admin/categories', 'error.badRequest', 'error');
 
   await ctx.env.DB.prepare(
-    `INSERT INTO categories (slug, name, name_en, description, description_en, icon, color, position, admin_only, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO categories (slug, name, name_en, description, description_en, icon, color, position, admin_only, visibility, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(d.slug, d.name, d.name_en || null, d.description || null, d.description_en || null, d.icon, d.color, d.position, d.admin_only, Date.now())
+    .bind(d.slug, d.name, d.name_en || null, d.description || null, d.description_en || null, d.icon, d.color, d.position, d.admin_only, d.visibility, Date.now())
     .run();
   await logAudit(ctx.env, { actorId: ctx.user!.id, action: 'category.create', targetType: 'category', targetId: d.slug });
   return ctx.redirect('/admin/categories', 'admin.categoryUpdated');
@@ -201,9 +218,9 @@ post('/admin/categories/:id', async (ctx) => {
 
   await ctx.env.DB.prepare(
     `UPDATE categories SET slug = ?, name = ?, name_en = ?, description = ?, description_en = ?, icon = ?, color = ?,
-       position = ?, admin_only = ? WHERE id = ?`,
+       position = ?, admin_only = ?, visibility = ? WHERE id = ?`,
   )
-    .bind(d.slug, d.name, d.name_en || null, d.description || null, d.description_en || null, d.icon, d.color, d.position, d.admin_only, id)
+    .bind(d.slug, d.name, d.name_en || null, d.description || null, d.description_en || null, d.icon, d.color, d.position, d.admin_only, d.visibility, id)
     .run();
   await logAudit(ctx.env, { actorId: ctx.user!.id, action: 'category.update', targetType: 'category', targetId: d.slug });
   return ctx.redirect('/admin/categories', 'admin.categoryUpdated');
@@ -287,6 +304,8 @@ get('/admin/topics', async (ctx) => {
     ctx.env.DB.prepare(
       `SELECT t.id, t.title, t.is_pinned, t.is_locked, t.is_featured, t.is_deleted,
               t.reply_count, t.like_count, t.views, t.created_at,
+              t.visibility AS own_visibility, c.visibility AS category_visibility,
+              COALESCE(t.visibility, c.visibility, 'admin') AS visibility,
               u.username AS author_username, u.display_name AS author_name,
               c.name AS category_name
        FROM topics t
@@ -357,6 +376,38 @@ post('/admin/topics/:id', async (ctx) => {
 
   const back = `/admin/topics?tab=topics${ctx.form?.get('q') ? `&q=${encodeURIComponent(String(ctx.form.get('q')))}` : ''}${ctx.form?.get('status') ? `&status=${encodeURIComponent(String(ctx.form.get('status')))}` : ''}`;
   return ctx.redirect(back, 'admin.saved');
+});
+
+/** 单独改帖子可见性：空值 = 继承板块；不得低于板块默认 */
+post('/admin/topics/:id/visibility', async (ctx) => {
+  const denied = guard(ctx);
+  if (denied) return denied;
+  const id = parseIntParam(ctx.params.id, 0);
+  if (!id) return ctx.html(errorPage(ctx, 400), 400);
+
+  const row = await ctx.env.DB.prepare('SELECT t.visibility, c.visibility AS category_visibility FROM topics t JOIN categories c ON c.id = t.category_id WHERE t.id = ?')
+    .bind(id)
+    .first<{ visibility: string | null; category_visibility: string }>();
+  if (!row) return ctx.html(errorPage(ctx, 404), 404);
+
+  const categoryVis = normalizeVisibility(row.category_visibility);
+  const raw = String(ctx.form?.get('visibility') || '');
+  if (raw && !isVisibility(raw)) return ctx.html(errorPage(ctx, 400, ctx.t('error.badRequest')), 400);
+  const target = raw ? stricter(normalizeVisibility(raw), categoryVis) : null;
+
+  await ctx.env.DB.prepare('UPDATE topics SET visibility = ?, updated_at = ? WHERE id = ?')
+    .bind(target === categoryVis ? null : target, Date.now(), id)
+    .run();
+  await logAudit(ctx.env, {
+    actorId: ctx.user!.id,
+    action: 'topic.visibility',
+    targetType: 'topic',
+    targetId: id,
+    detail: target ?? '(inherit)',
+  });
+
+  const back = `/admin/topics?tab=topics${ctx.form?.get('q') ? `&q=${encodeURIComponent(String(ctx.form.get('q')))}` : ''}${ctx.form?.get('status') ? `&status=${encodeURIComponent(String(ctx.form.get('status')))}` : ''}`;
+  return ctx.redirect(back, 'visibility.saved');
 });
 
 post('/admin/posts/:id/delete', async (ctx) => {

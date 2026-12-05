@@ -103,7 +103,7 @@ async function buildContext(req: Request, env: Env, exec: ExecutionContext, para
     if (text && text !== flashKey) flash = { type: flashType, text };
   }
 
-  const unread = user ? await unreadNotifications(env, user.id) : 0;
+  const unread = user ? await unreadNotifications(env, user.id, user) : 0;
   const unreadDm = user ? await unreadConversations(env, user.id) : 0;
 
   const ctx: Ctx = {

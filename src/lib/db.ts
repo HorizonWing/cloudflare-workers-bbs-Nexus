@@ -3,6 +3,7 @@ import type { Category, Post, Topic, User } from './types';
 import type { TopicRow } from '../types';
 import { excerptOf, slugify } from './utils';
 import { renderMarkdown, extractMentions } from './markdown';
+import { categoryVisibilityWhere, visibilityWhere } from './visibility';
 
 export async function first<T>(env: Env, sql: string, ...params: unknown[]): Promise<T | null> {
   return env.DB.prepare(sql).bind(...params).first<T>();
@@ -44,6 +45,19 @@ export async function getCategories(env: Env): Promise<Category[]> {
   return all<Category>(env, 'SELECT * FROM categories ORDER BY position ASC, id ASC');
 }
 
+/**
+ * 前台可见板块：按查看者档位过滤。
+ * admin_only 的旧数据已迁成 visibility = 'admin'，这里只看 visibility。
+ */
+export async function visibleCategories(env: Env, viewer: User | null): Promise<Category[]> {
+  const vis = categoryVisibilityWhere(viewer, 'categories');
+  return all<Category>(
+    env,
+    `SELECT * FROM categories${vis.sql ? ` WHERE ${vis.sql}` : ''} ORDER BY position ASC, id ASC`,
+    ...vis.params,
+  );
+}
+
 export async function getCategoryBySlug(env: Env, slug: string): Promise<Category | null> {
   return first<Category>(env, 'SELECT * FROM categories WHERE slug = ?', slug);
 }
@@ -64,10 +78,14 @@ export interface ListTopicsOptions {
   perPage?: number;
   search?: string;
   includeDeleted?: boolean;
+  /** 查看者；不传 / null = 匿名，只出 public。所有列表都必须传 */
+  viewer?: User | null;
 }
 
 const TOPIC_SELECT = `
   SELECT t.*, c.slug AS category_slug, c.name AS category_name, c.name_en AS category_name_en, c.color AS category_color,
+         COALESCE(t.visibility, c.visibility, 'admin') AS visibility,
+         t.visibility AS own_visibility, c.visibility AS category_visibility,
          u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar,
          lu.username AS last_poster_username, lu.display_name AS last_poster_name, lu.avatar_url AS last_poster_avatar
   FROM topics t
@@ -92,6 +110,12 @@ function topicWhere(opts: ListTopicsOptions): { sql: string; params: unknown[] }
   if (opts.search) {
     clauses.push('(t.title LIKE ? OR t.excerpt LIKE ?)');
     params.push(`%${opts.search}%`, `%${opts.search}%`);
+  }
+  // 可见性是硬约束，放在最后拼；匿名时只放行 public
+  const vis = visibilityWhere(opts.viewer);
+  if (vis.sql) {
+    clauses.push(vis.sql);
+    params.push(...vis.params);
   }
   return { sql: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
 }
@@ -125,7 +149,8 @@ export async function listTopics(
 
   const countRow = await first<{ n: number }>(
     env,
-    `SELECT COUNT(*) AS n FROM topics t ${where.sql}`,
+    // 计数必须与列表同一套 WHERE（可见性条件引用了 c.visibility）
+    `SELECT COUNT(*) AS n FROM topics t JOIN categories c ON c.id = t.category_id ${where.sql}`,
     ...where.params,
   );
   const total = countRow?.n ?? 0;
@@ -171,15 +196,17 @@ export function searchFilterSql(filter: SearchFilter = {}): { sql: string; param
   return { sql: clauses.length ? ` AND ${clauses.join(' AND ')}` : '', params };
 }
 
-/** 按给定 id 顺序批量取主题（搜索结果需要保持相关度顺序） */
-export async function getTopicsByIds(env: Env, ids: number[]): Promise<TopicRow[]> {
+/** 按给定 id 顺序批量取主题（搜索结果需要保持相关度顺序）。viewer 决定过滤档位 */
+export async function getTopicsByIds(env: Env, ids: number[], viewer: User | null = null): Promise<TopicRow[]> {
   const unique = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];
   if (!unique.length) return [];
   const placeholders = unique.map(() => '?').join(',');
+  const vis = visibilityWhere(viewer);
   const rows = await all<TopicRow>(
     env,
-    `${TOPIC_SELECT} WHERE t.id IN (${placeholders}) AND t.is_deleted = 0`,
+    `${TOPIC_SELECT} WHERE t.id IN (${placeholders}) AND t.is_deleted = 0${vis.sql ? ` AND ${vis.sql}` : ''}`,
     ...unique,
+    ...vis.params,
   );
   const map = new Map(rows.map((row) => [row.id, row]));
   return unique.map((id) => map.get(id)).filter((row): row is TopicRow => !!row);
@@ -189,13 +216,15 @@ export async function getTopic(env: Env, id: number): Promise<Topic | null> {
   return first<Topic>(env, 'SELECT * FROM topics WHERE id = ?', id);
 }
 
-export async function getTrendingTopics(env: Env, limit = 5): Promise<TopicRow[]> {
+export async function getTrendingTopics(env: Env, limit = 5, viewer: User | null = null): Promise<TopicRow[]> {
   const since = Date.now() - 7 * 86400000;
+  const vis = visibilityWhere(viewer);
   return all<TopicRow>(
     env,
-    `${TOPIC_SELECT} WHERE t.is_deleted = 0 AND t.last_post_at > ?
+    `${TOPIC_SELECT} WHERE t.is_deleted = 0 AND t.last_post_at > ?${vis.sql ? ` AND ${vis.sql}` : ''}
      ORDER BY (t.reply_count * 4 + t.like_count * 3 + t.views * 0.1) DESC, t.last_post_at DESC LIMIT ?`,
     since,
+    ...vis.params,
     limit,
   );
 }
@@ -278,13 +307,13 @@ export async function getOpPost(
 
 export async function createTopic(
   env: Env,
-  input: { categoryId: number; authorId: string; title: string; content: string; tags: string[] },
+  input: { categoryId: number; authorId: string; title: string; content: string; tags: string[]; visibility?: string | null },
 ): Promise<number> {
   const now = Date.now();
   const html = renderMarkdown(input.content);
   const res = await env.DB.prepare(
-    `INSERT INTO topics (category_id, author_id, title, slug, excerpt, tags, last_post_at, last_poster_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO topics (category_id, author_id, title, slug, excerpt, tags, visibility, last_post_at, last_poster_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       input.categoryId,
@@ -293,6 +322,7 @@ export async function createTopic(
       slugify(input.title),
       excerptOf(input.content),
       input.tags.join(','),
+      input.visibility ?? null,
       now,
       input.authorId,
       now,
@@ -475,14 +505,21 @@ export async function isFollowing(env: Env, userId: string | null, topicId: numb
 }
 
 /** 用户关注的主题列表 */
-export async function followedTopics(env: Env, userId: string, limit = 40): Promise<TopicRow[]> {
+export async function followedTopics(
+  env: Env,
+  userId: string,
+  limit = 40,
+  viewer: User | null = null,
+): Promise<TopicRow[]> {
+  const vis = visibilityWhere(viewer);
   return all<TopicRow>(
     env,
     `${TOPIC_SELECT}
      JOIN topic_follows f ON f.topic_id = t.id
-     WHERE f.user_id = ? AND t.is_deleted = 0
+     WHERE f.user_id = ? AND t.is_deleted = 0${vis.sql ? ` AND ${vis.sql}` : ''}
      ORDER BY t.last_post_at DESC LIMIT ?`,
     userId,
+    ...vis.params,
     limit,
   );
 }
@@ -799,19 +836,32 @@ export interface NotificationRow {
 export const NOTIFICATION_TYPES = ['reply', 'mention', 'follow', 'category'] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-/** 通知列表：支持只看未读、按类型过滤；楼层位置用于直接跳到具体某一楼 */
+/** 通知列表：支持只看未读、按类型过滤；楼层位置用于直接跳到具体某一楼。
+ *  指向当前用户无权查看的主题时，主题标题置空、也不计入未读。 */
 export async function listNotifications(
   env: Env,
   userId: string,
   opts: { unreadOnly?: boolean; types?: string[]; limit?: number } = {},
+  viewer: User | null = null,
 ): Promise<NotificationRow[]> {
   const limit = Math.min(Math.max(opts.limit ?? 60, 1), 200);
+  const vis = visibilityWhere(viewer);
   const clauses = ['n.user_id = ?'];
   const params: unknown[] = [userId];
   if (opts.unreadOnly) clauses.push('n.is_read = 0');
   if (opts.types?.length) {
     clauses.push(`n.type IN (${opts.types.map(() => '?').join(',')})`);
     params.push(...opts.types);
+  }
+  if (vis.sql) {
+    // 主题不存在（被删）时仍是合法通知，所以用 EXISTS 而不是 JOIN 硬过滤
+    const allowedPlaceholders = vis.params.map(() => '?').join(',');
+    clauses.push(`(n.topic_id IS NULL OR EXISTS (
+      SELECT 1 FROM topics vt JOIN categories vc ON vc.id = vt.category_id
+      WHERE vt.id = n.topic_id
+        AND COALESCE(vt.visibility, vc.visibility, 'admin') IN (${allowedPlaceholders})
+    ))`);
+    params.push(...vis.params);
   }
   params.push(limit);
   return all<NotificationRow>(
@@ -830,18 +880,28 @@ export async function listNotifications(
   );
 }
 
-/** 各类型的未读数量，用于页签上的角标 */
+/** 各类型的未读数量，用于页签上的角标。不可见主题的通知不计入 */
 export async function notificationTypeCounts(
   env: Env,
   userId: string,
+  viewer: User | null = null,
 ): Promise<Record<string, { total: number; unread: number }>> {
+  const vis = visibilityWhere(viewer);
+  const visibleSql = vis.sql
+    ? `AND (n.topic_id IS NULL OR EXISTS (
+         SELECT 1 FROM topics vt JOIN categories vc ON vc.id = vt.category_id
+         WHERE vt.id = n.topic_id
+           AND COALESCE(vt.visibility, vc.visibility, 'admin') IN (${vis.params.map(() => '?').join(',')})
+       ))`
+    : '';
   const rows = await all<{ type: string; total: number; unread: number }>(
     env,
-    `SELECT type,
+    `SELECT n.type,
             COUNT(*) AS total,
-            SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END) AS unread
-       FROM notifications WHERE user_id = ? GROUP BY type`,
+            SUM(CASE WHEN n.is_read = 0 THEN 1 ELSE 0 END) AS unread
+       FROM notifications n WHERE n.user_id = ? ${visibleSql} GROUP BY n.type`,
     userId,
+    ...vis.params,
   );
   const out: Record<string, { total: number; unread: number }> = {};
   for (const r of rows) out[r.type] = { total: Number(r.total), unread: Number(r.unread) };
@@ -895,21 +955,38 @@ export async function pruneReadNotifications(env: Env, userId: string): Promise<
   return res.meta.changes ?? 0;
 }
 
-export async function unreadNotifications(env: Env, userId: string): Promise<number> {
+export async function unreadNotifications(env: Env, userId: string, viewer: User | null = null): Promise<number> {
+  const vis = visibilityWhere(viewer);
+  const visibleSql = vis.sql
+    ? `AND (n.topic_id IS NULL OR EXISTS (
+         SELECT 1 FROM topics vt JOIN categories vc ON vc.id = vt.category_id
+         WHERE vt.id = n.topic_id
+           AND COALESCE(vt.visibility, vc.visibility, 'admin') IN (${vis.params.map(() => '?').join(',')})
+       ))`
+    : '';
   const row = await first<{ n: number }>(
     env,
-    'SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND is_read = 0',
+    `SELECT COUNT(*) AS n FROM notifications n WHERE n.user_id = ? AND n.is_read = 0 ${visibleSql}`,
     userId,
+    ...vis.params,
   );
   return row?.n ?? 0;
 }
 
-export async function bookmarkedTopics(env: Env, userId: string, limit = 20): Promise<TopicRow[]> {
+export async function bookmarkedTopics(
+  env: Env,
+  userId: string,
+  limit = 20,
+  viewer: User | null = null,
+): Promise<TopicRow[]> {
+  const vis = visibilityWhere(viewer);
   return all<TopicRow>(
     env,
     `${TOPIC_SELECT} JOIN bookmarks b ON b.topic_id = t.id
-     WHERE b.user_id = ? AND t.is_deleted = 0 ORDER BY b.created_at DESC LIMIT ?`,
+     WHERE b.user_id = ? AND t.is_deleted = 0${vis.sql ? ` AND ${vis.sql}` : ''}
+     ORDER BY b.created_at DESC LIMIT ?`,
     userId,
+    ...vis.params,
     limit,
   );
 }
@@ -924,15 +1001,22 @@ export async function likesReceived(env: Env, userId: string): Promise<number> {
   return row?.n ?? 0;
 }
 
-export async function topicsRepliedBy(env: Env, userId: string, limit = 20): Promise<TopicRow[]> {
+export async function topicsRepliedBy(
+  env: Env,
+  userId: string,
+  limit = 20,
+  viewer: User | null = null,
+): Promise<TopicRow[]> {
+  const vis = visibilityWhere(viewer);
   return all<TopicRow>(
     env,
     `${TOPIC_SELECT}
      WHERE t.is_deleted = 0 AND EXISTS (
        SELECT 1 FROM posts p WHERE p.topic_id = t.id AND p.author_id = ? AND p.is_deleted = 0 AND p.position > 1
-     )
+     )${vis.sql ? ` AND ${vis.sql}` : ''}
      ORDER BY t.last_post_at DESC LIMIT ?`,
     userId,
+    ...vis.params,
     limit,
   );
 }
@@ -1098,8 +1182,15 @@ export async function unreadConversations(env: Env, userId: string): Promise<num
 }
 
 /** 提及某用户的帖子所在的主题（按 @username 文本匹配，排除主题作者本人的自我提及） */
-export async function topicsMentioning(env: Env, username: string, userId: string, limit = 30): Promise<TopicRow[]> {
+export async function topicsMentioning(
+  env: Env,
+  username: string,
+  userId: string,
+  limit = 30,
+  viewer: User | null = null,
+): Promise<TopicRow[]> {
   const pattern = `%@${username.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  const vis = visibilityWhere(viewer);
   return all<TopicRow>(
     env,
     `${TOPIC_SELECT}
@@ -1107,10 +1198,11 @@ export async function topicsMentioning(env: Env, username: string, userId: strin
        SELECT 1 FROM posts p
        WHERE p.topic_id = t.id AND p.is_deleted = 0 AND p.author_id != ?
          AND p.content LIKE ? ESCAPE '\\'
-     )
+     )${vis.sql ? ` AND ${vis.sql}` : ''}
      ORDER BY t.last_post_at DESC LIMIT ?`,
     userId,
     pattern,
+    ...vis.params,
     limit,
   );
 }
@@ -1195,10 +1287,14 @@ export async function editPost(
 /* ------------------------------------------------------------------ 标签 */
 
 /** 热门标签（近期非删除主题的 tags 聚合） */
+/** 标签云是匿名入口，只统计 public 主题 */
 export async function popularTags(env: Env, limit = 30): Promise<{ name: string; count: number }[]> {
   const rows = await all<{ tags: string }>(
     env,
-    'SELECT tags FROM topics WHERE is_deleted = 0 AND tags != \'\' ORDER BY last_post_at DESC LIMIT 5000',
+    `SELECT tags FROM topics t JOIN categories c ON c.id = t.category_id
+      WHERE t.is_deleted = 0 AND t.tags != ''
+        AND COALESCE(t.visibility, c.visibility, 'admin') = 'public'
+      ORDER BY t.last_post_at DESC LIMIT 5000`,
   );
   const counts = new Map<string, number>();
   for (const r of rows) {
@@ -1218,17 +1314,24 @@ export async function topicsByTag(
   tag: string,
   page = 1,
   perPage = 20,
+  viewer: User | null = null,
 ): Promise<{ topics: TopicRow[]; total: number; totalPages: number; page: number }> {
   const pattern = `%,${tag.replace(/[\\%_]/g, (m) => `\\${m}`)},%`;
-  const where = `WHERE t.is_deleted = 0 AND (',' || t.tags || ',') LIKE ? ESCAPE '\\'`;
+  const vis = visibilityWhere(viewer);
+  const where = `WHERE t.is_deleted = 0 AND (',' || t.tags || ',') LIKE ? ESCAPE '\\'${vis.sql ? ` AND ${vis.sql}` : ''}`;
+  const params = [pattern, ...vis.params];
   const topics = await all<TopicRow>(
     env,
     `${TOPIC_SELECT} ${where} ORDER BY t.is_pinned DESC, t.last_post_at DESC LIMIT ? OFFSET ?`,
-    pattern,
+    ...params,
     perPage,
     (page - 1) * perPage,
   );
-  const countRow = await first<{ n: number }>(env, `SELECT COUNT(*) AS n FROM topics t ${where}`, pattern);
+  const countRow = await first<{ n: number }>(
+    env,
+    `SELECT COUNT(*) AS n FROM topics t JOIN categories c ON c.id = t.category_id ${where}`,
+    ...params,
+  );
   const total = countRow?.n ?? 0;
   return { topics, total, totalPages: Math.max(1, Math.ceil(total / perPage)), page };
 }
@@ -1463,6 +1566,7 @@ export type FeedTopicRow = TopicRow & { opening_content: string | null };
  * 取最近的主题并附带首楼正文（Markdown 原文）。
  * 与 listTopics 保持同样的排序语义，只是多 join 一次 posts。
  */
+/** RSS/Atom 与 sitemap 是匿名渠道：永远只出 public */
 export async function listFeedTopics(
   env: Env,
   opts: { categoryId?: number; limit?: number } = {},
@@ -1474,12 +1578,14 @@ export async function listFeedTopics(
     env,
     `SELECT t.*, c.slug AS category_slug, c.name AS category_name, c.name_en AS category_name_en,
             c.color AS category_color,
+            COALESCE(t.visibility, c.visibility, 'admin') AS visibility,
+            t.visibility AS own_visibility, c.visibility AS category_visibility,
             u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar,
             (SELECT p.content FROM posts p WHERE p.topic_id = t.id AND p.position = 1 AND p.is_deleted = 0) AS opening_content
        FROM topics t
        JOIN categories c ON c.id = t.category_id
        JOIN users u ON u.id = t.author_id
-      WHERE t.is_deleted = 0 ${where}
+      WHERE t.is_deleted = 0 AND COALESCE(t.visibility, c.visibility, 'admin') = 'public' ${where}
       ORDER BY t.is_pinned DESC, t.last_post_at DESC
       LIMIT ?`,
     ...params,

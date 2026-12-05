@@ -5,6 +5,7 @@ import { isMuted } from '../lib/db';
 import { escapeHtml as e, excerptOf, topicPath } from '../lib/utils';
 import { avatar, csrfField, emptyState, icon, pagination, roleBadge } from './ui';
 import { layout } from './layout';
+import { VISIBILITIES, visibilityLabelKey } from '../lib/visibility';
 
 function adminNav(ctx: Ctx, active: string): string {
   const isAdminUser = ctx.user?.role === 'admin';
@@ -213,6 +214,11 @@ export interface AdminTopicRow {
   author_username: string;
   author_name: string;
   category_name: string;
+  /** 帖子自设值；NULL = 继承板块 */
+  own_visibility?: string | null;
+  /** 有效可见性（COALESCE） */
+  visibility?: string;
+  category_visibility?: string | null;
 }
 
 const topicStatusBadges = (ctx: Ctx, t: AdminTopicRow): string =>
@@ -239,6 +245,25 @@ function topicActionForm(
     <button class="dropdown-item ${opts.danger ? 'is-danger' : ''}" type="submit">${
       opts.icon ? icon(opts.icon, 15) : ''
     }${e(label)}</button>
+  </form>`;
+}
+
+function topicVisibilityForm(ctx: Ctx, t: AdminTopicRow): string {
+  const own = t.own_visibility || '';
+  return `<form method="post" action="/admin/topics/${t.id}/visibility" class="dropdown-field">
+    ${csrfField(ctx)}
+    <input type="hidden" name="q" value="${e(ctx.query.get('q') || '')}" />
+    <input type="hidden" name="status" value="${e(ctx.query.get('status') || '')}" />
+    <label class="dropdown-label" for="adm-vis-${t.id}">${e(ctx.t('visibility.label'))}</label>
+    <div class="dropdown-field-row">
+      <select class="select select-sm" id="adm-vis-${t.id}" name="visibility">
+        <option value=""${!own ? ' selected' : ''}>${e(ctx.t('visibility.inherit'))}</option>
+        ${VISIBILITIES.map(
+          (v) => `<option value="${v}"${own === v ? ' selected' : ''}>${e(ctx.t(visibilityLabelKey(v)))}</option>`,
+        ).join('')}
+      </select>
+      <button class="btn btn-outline btn-xs" type="submit">${e(ctx.t('action.save'))}</button>
+    </div>
   </form>`;
 }
 
@@ -278,6 +303,13 @@ export function adminTopics(
             <span>${e(t.category_name)}</span>
             <span class="meta-dot">·</span>
             <time datetime="${new Date(t.created_at).toISOString()}">${e(formatRelative(t.created_at, ctx.locale, ctx.t))}</time>
+            ${
+              t.visibility && t.visibility !== 'public'
+                ? `<span class="pill pill-lock">${icon('shield', 11)}${e(
+                    ctx.t(visibilityLabelKey(t.visibility as 'public')),
+                  )}${t.own_visibility ? '' : ` · ${e(ctx.t('visibility.inheritShort'))}`}</span>`
+                : ''
+            }
           </div>
         </div>
         <div class="admin-row-status">${topicStatusBadges(ctx, t) || `<span class="muted admin-status-none">—</span>`}</div>
@@ -287,7 +319,7 @@ export function adminTopics(
         </div>
         <details class="dropdown row-actions">
           <summary class="btn btn-ghost btn-xs" aria-label="${e(ctx.t('admin.actions'))}">${icon('more', 15)}<span class="row-actions-label">${e(ctx.t('admin.actions'))}</span></summary>
-          <div class="dropdown-panel">${staffActions}</div>
+          <div class="dropdown-panel">${topicVisibilityForm(ctx, t)}<div class="dropdown-sep"></div>${staffActions}</div>
         </details>
       </article>`;
     })
@@ -403,9 +435,15 @@ export function adminCategories(
           <label class="label" for="cat_description_en">${e(ctx.t('admin.categoryDescEn'))}</label>
           <input class="input" id="cat_description_en" name="description_en" maxlength="160" value="${e(edit?.description_en || '')}" />
         </div>
-        <label class="checkbox"><input type="checkbox" name="admin_only" value="1" ${edit?.admin_only ? 'checked' : ''} /><span>${e(
-          ctx.t('admin.adminOnly'),
-        )}</span></label>
+        <div class="field">
+          <label class="label" for="cat_visibility">${e(ctx.t('visibility.label'))}</label>
+          <select class="select" id="cat_visibility" name="visibility">
+            ${VISIBILITIES.map(
+              (v) => `<option value="${v}" ${(edit?.visibility || 'public') === v ? 'selected' : ''}>${e(ctx.t(visibilityLabelKey(v)))}</option>`,
+            ).join('')}
+          </select>
+          <span class="hint">${e(ctx.t('visibility.hint'))}</span>
+        </div>
       </div>
       <footer class="modal-foot">
         <a class="btn btn-ghost" href="/admin/categories" data-dialog-close>${e(ctx.t('action.cancel'))}</a>
@@ -433,6 +471,7 @@ export function adminCategories(
         position: c.position,
         description: c.description || '',
         description_en: c.description_en || '',
+        visibility: c.visibility || 'public',
         admin_only: c.admin_only ? 1 : 0,
       });
       return `<article class="admin-row">
@@ -443,7 +482,7 @@ export function adminCategories(
             <span>${e(c.slug)}${c.name_en ? ` · ${e(c.name_en)}` : ''}</span>
             <span class="meta-dot">·</span>
             <span>${e(ctx.t('admin.position'))} ${c.position}</span>
-            ${c.admin_only ? `<span class="pill pill-lock">${icon('lock', 11)}${e(ctx.t('admin.adminOnly'))}</span>` : ''}
+            ${c.visibility !== 'public' ? `<span class="pill pill-lock">${icon('lock', 11)}${e(ctx.t(visibilityLabelKey(c.visibility as 'public')))}</span>` : ''}
           </div>
         </div>
         <div class="admin-row-stats">

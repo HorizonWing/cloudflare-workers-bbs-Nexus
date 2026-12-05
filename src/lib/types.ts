@@ -36,6 +36,8 @@ export interface Category {
   topic_count: number;
   post_count: number;
   admin_only: number;
+  /** public | member | staff | admin；板块的默认可见性 */
+  visibility: string;
   created_at: number;
 }
 
@@ -54,6 +56,8 @@ export interface Topic {
   views: number;
   reply_count: number;
   like_count: number;
+  /** NULL = 继承板块默认；非空覆盖板块 */
+  visibility: string | null;
   last_post_at: number;
   last_poster_id: string | null;
   created_at: number;
