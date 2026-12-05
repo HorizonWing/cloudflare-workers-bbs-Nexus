@@ -77,3 +77,57 @@ export function visibilityChips(ctx: Ctx, opts: ChipsOptions): string {
 export function visibilityDefaultFor(categoryVisibility: string | null | undefined): Visibility {
   return normalizeVisibility(categoryVisibility || 'public');
 }
+
+/* ------------------------------------------------------------------ 下拉内竖列表 */
+
+export interface ListFormOptions {
+  /** 表单 POST 地址 */
+  action: string;
+  /** 当前值；空串表示「继承板块」 */
+  current: string;
+  /** CSRF 令牌 */
+  csrf: string;
+  /** 额外隐藏字段（后台的 q / status / action 等） */
+  hidden?: Record<string, string>;
+  /** 字段名，默认 visibility */
+  name?: string;
+  /** 是否提供「继承板块」行；默认 true */
+  allowInherit?: boolean;
+  /** 分组标签，默认「可见性」 */
+  label?: string;
+}
+
+/**
+ * 下拉面板里的可见性竖列表：每行本身就是提交按钮，点击立即生效。
+ *
+ * 之所以不用分段按钮：下拉面板只有 ~208px 宽，四档横向并排会被截断成
+ * 「继承板块（」这种残字；竖列表在同样宽度下能完整表达，且省掉保存按钮。
+ */
+export function visibilityListForm(ctx: Ctx, opts: ListFormOptions): string {
+  const name = opts.name || 'visibility';
+  const allowInherit = opts.allowInherit !== false;
+  const options = VISIBILITIES.filter((v) => canPostAt(v, ctx.user));
+
+  const row = (value: string, label: string, iconName: string, isCurrent: boolean) =>
+    `<button class="vis-list-item${isCurrent ? ' is-current' : ''}" type="submit"
+        name="${e(name)}" value="${e(value)}"${isCurrent ? ' aria-current="true"' : ''}>
+        <span class="vis-list-icon">${icon(iconName, 15)}</span>
+        <span class="vis-list-label">${e(label)}</span>
+        <span class="vis-list-check">${icon('check', 14)}</span>
+      </button>`;
+
+  const rows = [
+    allowInherit ? row('', ctx.t('visibility.inherit'), 'listIcon', opts.current === '') : '',
+    ...options.map((v) => row(v, ctx.t(visibilityLabelKey(v)), VISIBILITY_ICONS[v] || 'globe', opts.current === v)),
+  ].join('');
+
+  const hidden = Object.entries(opts.hidden || {})
+    .map(([k, v]) => `<input type="hidden" name="${e(k)}" value="${e(v)}" />`)
+    .join('');
+
+  return `<form method="post" action="${e(opts.action)}">
+      <input type="hidden" name="_csrf" value="${e(opts.csrf)}" />
+      ${hidden}
+      <div class="vis-list" role="group" aria-label="${e(opts.label || ctx.t('visibility.label'))}">${rows}</div>
+    </form>`;
+}

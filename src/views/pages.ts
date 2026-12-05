@@ -8,7 +8,7 @@ import { layout } from './layout';
 import { enabledProviders } from '../lib/oauth';
 import { imgbedEnabled } from '../lib/imgbed';
 import { effectiveVisibility, visibilityLabelKey, type Visibility } from '../lib/visibility';
-import { visibilityChips, visibilityDefaultFor } from './visibility';
+import { visibilityChips, visibilityDefaultFor, visibilityListForm } from './visibility';
 import { normalizeHeadingLevels } from '../lib/markdown';
 import { extractMediaKeys } from '../lib/uploads';
 import { mailConfigured } from '../lib/mail';
@@ -597,26 +597,22 @@ function moderateMenu(ctx: Ctx, topic: TopicRow, isStaffViewer = true): string {
       <button class="dropdown-item ${danger ? 'is-danger' : ''}" type="submit">${icon(iconName, 15)}${e(label)}</button>
     </form>`;
 
-  // 可见性切换：samll 尺寸，只列当前用户有权发出的档位；「继承板块」可选
-  const visForm = `<form method="post" action="/moderate/topic/${topic.id}" class="dropdown-field">
-      ${csrfField(ctx)}
-      <input type="hidden" name="action" value="visibility" />
-      ${visibilityChips(ctx, {
-        selected: effectiveVisibility(topic),
-        idPrefix: `vis-${topic.id}`,
-        size: 'sm',
-        allowInherit: true,
-        inheritSelected: !topic.own_visibility,
-      })}
-      <div class="dropdown-field-row">
-        <button class="btn btn-outline btn-xs" type="submit">${e(ctx.t('action.save'))}</button>
-      </div>
-    </form>`;
+  // 可见性：下拉里用竖列表（面板只有 ~208px 宽，横向并排会被截断），点击即提交
+  const visForm = visibilityListForm(ctx, {
+    action: `/moderate/topic/${topic.id}`,
+    csrf: ctx.csrf,
+    current: topic.own_visibility || '',
+    hidden: { action: 'visibility' },
+    label: ctx.t('visibility.label'),
+  });
 
   return `<details class="dropdown moderate-menu">
       <summary class="btn btn-ghost btn-xs">${icon('settings', 14)}${e(ctx.t('admin.actions'))}</summary>
       <div class="dropdown-panel">
-        ${visForm}
+        <div class="vis-group">
+          <div class="vis-group-head">${e(ctx.t('visibility.label'))}</div>
+          ${visForm}
+        </div>
         <div class="dropdown-sep"></div>
         ${
           isStaffViewer

@@ -6,6 +6,7 @@ import { escapeHtml as e, excerptOf, topicPath } from '../lib/utils';
 import { avatar, csrfField, emptyState, icon, pagination, roleBadge } from './ui';
 import { layout } from './layout';
 import { VISIBILITIES, visibilityLabelKey } from '../lib/visibility';
+import { visibilityListForm } from './visibility';
 
 function adminNav(ctx: Ctx, active: string): string {
   const isAdminUser = ctx.user?.role === 'admin';
@@ -249,22 +250,16 @@ function topicActionForm(
 }
 
 function topicVisibilityForm(ctx: Ctx, t: AdminTopicRow): string {
-  const own = t.own_visibility || '';
-  return `<form method="post" action="/admin/topics/${t.id}/visibility" class="dropdown-field">
-    ${csrfField(ctx)}
-    <input type="hidden" name="q" value="${e(ctx.query.get('q') || '')}" />
-    <input type="hidden" name="status" value="${e(ctx.query.get('status') || '')}" />
-    <label class="dropdown-label" for="adm-vis-${t.id}">${e(ctx.t('visibility.label'))}</label>
-    <div class="dropdown-field-row">
-      <select class="select select-sm" id="adm-vis-${t.id}" name="visibility">
-        <option value=""${!own ? ' selected' : ''}>${e(ctx.t('visibility.inherit'))}</option>
-        ${VISIBILITIES.map(
-          (v) => `<option value="${v}"${own === v ? ' selected' : ''}>${e(ctx.t(visibilityLabelKey(v)))}</option>`,
-        ).join('')}
-      </select>
-      <button class="btn btn-outline btn-xs" type="submit">${e(ctx.t('action.save'))}</button>
-    </div>
-  </form>`;
+  return `<div class="vis-group">
+    <div class="vis-group-head">${e(ctx.t('visibility.label'))}</div>
+    ${visibilityListForm(ctx, {
+      action: `/admin/topics/${t.id}/visibility`,
+      csrf: ctx.csrf,
+      current: t.own_visibility || '',
+      hidden: { q: ctx.query.get('q') || '', status: ctx.query.get('status') || '' },
+      label: ctx.t('visibility.label'),
+    })}
+  </div>`;
 }
 
 export function adminTopics(

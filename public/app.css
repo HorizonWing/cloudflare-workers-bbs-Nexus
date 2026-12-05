@@ -694,6 +694,66 @@ h2.side-head {
   text-decoration: underline;
 }
 
+/* 下拉内的可见性竖列表：每行即提交按钮 */
+.vis-group {
+  padding: 2px 0 4px;
+}
+.vis-group-head {
+  padding: 6px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+.vis-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.vis-list-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-2);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.vis-list-item:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.vis-list-item.is-current {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-weight: 600;
+  cursor: default;
+}
+.vis-list-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+.vis-list-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vis-list-check {
+  flex-shrink: 0;
+  display: inline-flex;
+  opacity: 0;
+}
+.vis-list-item.is-current .vis-list-check {
+  opacity: 1;
+}
+
 .dropdown-field-row .btn {
   flex-shrink: 0;
 }
@@ -3704,6 +3764,26 @@ html.lightbox-open body {
 }
 .admin-row .dropdown-panel {
   min-width: 168px;
+}
+/* 后台行内操作面板里有可见性竖列表，需要更宽才能完整显示「继承板块（默认）」 */
+.admin-row .dropdown-panel:has(.vis-list) {
+  min-width: 224px;
+}
+/* 行内操作菜单向上展开：列表底部几行的面板否则会超出视口 */
+.admin-row .dropdown-panel {
+  top: auto;
+  bottom: calc(100% + 6px);
+  animation: pop-up 0.14s ease-out;
+}
+@keyframes pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* 板块管理：行内图标块 + 右上角新增 + 弹窗表单 */
