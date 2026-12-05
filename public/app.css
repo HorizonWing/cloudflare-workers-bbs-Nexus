@@ -1906,12 +1906,12 @@ h2.side-head {
   cursor: not-allowed;
 }
 
-/* 从楼内链接跳到首楼时给一点定位提示 */
+/* 从楼内链接跳到首楼时给一点定位提示：只画左侧细线，不铺整块底色。
+   padding/margin 成对抵消，正文只位移 2px，不会在跳转时明显跳动 */
 .article-body:target .md {
-  border-radius: 10px;
-  box-shadow: 0 0 0 12px color-mix(in srgb, var(--primary) 5%, transparent);
-  background: color-mix(in srgb, var(--primary) 5%, transparent);
-  transition: background 0.6s, box-shadow 0.6s;
+  border-left: 2px solid var(--primary);
+  padding-left: 12px;
+  margin-left: -14px;
 }
 
 /* ------------------------------------------------------------------ 侧栏作者卡 */
@@ -2084,9 +2084,9 @@ h2.side-head {
   border-bottom: 0;
 }
 .comment:target {
-  background: color-mix(in srgb, var(--primary) 5%, transparent);
-  border-radius: 10px;
-  box-shadow: 0 0 0 10px color-mix(in srgb, var(--primary) 5%, transparent);
+  border-left: 2px solid var(--primary);
+  padding-left: 10px;
+  margin-left: -12px;
 }
 .comment-avatar {
   display: inline-flex;
@@ -2430,10 +2430,8 @@ h2.side-head {
 }
 .md blockquote {
   margin: 0 0 12px;
-  padding: 8px 14px;
+  padding: 2px 0 2px 14px;
   border-left: 3px solid var(--border-strong);
-  background: var(--surface-2);
-  border-radius: 0 8px 8px 0;
   color: var(--text-2);
 }
 .md blockquote p:last-child {
