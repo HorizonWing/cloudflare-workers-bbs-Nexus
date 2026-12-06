@@ -551,6 +551,10 @@ h2.side-head {
   right: 0;
   top: calc(100% + 8px);
   min-width: 208px;
+  /* 兜底：面板内容再多也不会把底部操作顶出视口（移动端竖列表曾高达 395px） */
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -741,64 +745,42 @@ h2.side-head {
   text-decoration: underline;
 }
 
-/* 下拉内的可见性竖列表：每行即提交按钮 */
-.vis-group {
-  padding: 2px 0 4px;
-}
-.vis-group-head {
-  padding: 6px 10px 4px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--text-3);
-}
-.vis-list {
+/* 面板里的可见性表单：chips 在容器宽度内换行，继承项不靠右推 */
+.vis-panel-form {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 8px;
 }
-.vis-list-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--text-2);
-  font-size: 13.5px;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.12s, color 0.12s;
+.vis-panel-form .vis-fieldset {
+  min-width: 0;
 }
-.vis-list-item:hover {
-  background: var(--surface-3);
-  color: var(--text);
+.vis-panel-form .vis-inherit {
+  margin-left: 0;
+  align-self: flex-start;
+  padding: 4px 9px;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+  text-decoration: none;
 }
-.vis-list-item.is-current {
+.vis-panel-form .vis-inherit:hover,
+.vis-panel-form .vis-inherit:has(input:checked) {
+  border-color: var(--primary);
+  border-style: solid;
   background: var(--primary-soft);
   color: var(--primary-text);
-  font-weight: 600;
-  cursor: default;
+  text-decoration: none;
 }
-.vis-list-icon {
-  display: inline-flex;
-  flex-shrink: 0;
-  opacity: 0.85;
+.vis-panel-save {
+  align-self: flex-start;
 }
-.vis-list-label {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+/* 下拉面板只有 ~208px 宽，四档 chips 必须换行而不是溢出 */
+.dropdown-panel .vis-chips {
+  gap: 5px;
 }
-.vis-list-check {
-  flex-shrink: 0;
-  display: inline-flex;
-  opacity: 0;
-}
-.vis-list-item.is-current .vis-list-check {
-  opacity: 1;
+.dropdown-panel .vis-chip {
+  padding: 5px 9px;
+  font-size: 12.5px;
 }
 
 .dropdown-field-row .btn {
@@ -3884,10 +3866,6 @@ html.lightbox-open body {
 .admin-row .dropdown-panel {
   min-width: 168px;
 }
-/* 后台行内操作面板里有可见性竖列表，需要更宽才能完整显示「继承板块（默认）」 */
-.admin-row .dropdown-panel:has(.vis-list) {
-  min-width: 224px;
-}
 /* 行内操作菜单向上展开：列表底部几行的面板否则会超出视口 */
 .admin-row .dropdown-panel {
   top: auto;
@@ -3902,6 +3880,149 @@ html.lightbox-open body {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* 帖子行：整行是 <details>，展开面板参与文档流向下推开，不再有浮层被视口截断的问题 */
+.admin-row-topic {
+  display: block;
+  padding: 0;
+}
+.admin-row-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  cursor: default;
+  list-style: none;
+}
+.admin-row-line::-webkit-details-marker {
+  display: none;
+}
+.admin-row-topic:hover > .admin-row-line {
+  background: var(--surface-2);
+}
+.admin-row-toggle {
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.admin-row-topic[open] > .admin-row-line .admin-row-toggle {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.admin-row-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 4px 14px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  animation: pop 0.14s ease-out;
+}
+.admin-panel-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 12px;
+}
+.admin-panel-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+  margin-bottom: 6px;
+}
+.admin-move-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.admin-move-form .select {
+  flex: 1;
+  min-width: 0;
+  /* 与同行 btn-xs 对齐：.select 默认 42px 高，放在 28px 操作行里会明显错位 */
+  height: 32px;
+  font-size: 12.5px;
+  padding: 0 30px 0 10px;
+  background-position: calc(100% - 14px) 14px, calc(100% - 9px) 14px;
+}
+.admin-panel-actions .admin-panel-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: var(--text-2);
+  background: none;
+  border: 0;
+  text-align: left;
+  transition: background 0.12s, color 0.12s;
+}
+/* 操作项之间用间距收紧，避免像五个独立按钮一样松散 */
+.admin-panel-actions {
+  gap: 0;
+}
+.admin-panel-actions .admin-panel-item + .admin-panel-item,
+.admin-panel-actions form + form .admin-panel-item {
+  margin-top: 1px;
+}
+.admin-panel-actions .admin-panel-item:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.admin-panel-actions .admin-panel-item.is-danger {
+  color: var(--danger);
+}
+.admin-panel-actions .admin-panel-item.is-danger:hover {
+  background: var(--danger-soft);
+}
+/* 可见性 chips 在面板里两行排布；面板内空间有限，去掉图例（上方已有分组标题） */
+.admin-panel-col .vis-legend {
+  display: none;
+}
+.admin-panel-col .vis-panel-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-panel-col .vis-panel-save {
+  align-self: flex-start;
+}
+
+@media (max-width: 720px) {
+  .admin-row-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  /* 小屏把 ⋯ 固定到行首右上角，标题换行时也不会被挤到下一行 */
+  .admin-row-line {
+    position: relative;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 52px 11px 12px;
+  }
+  .admin-row-line .admin-row-main {
+    flex: 1 1 100%;
+  }
+  .admin-row-line .admin-row-status {
+    order: 2;
+    width: auto;
+  }
+  .admin-row-line .admin-row-toggle {
+    position: absolute;
+    top: 9px;
+    right: 10px;
+    margin-left: 0;
+  }
+  /* 通用的 .admin-row 小屏规则会给行本身加 padding；帖子行是 details，内边距统一由
+     .admin-row-line 负责，否则标题会缩进两次 */
+  .admin-row.admin-row-topic {
+    padding: 0;
+    gap: 0;
   }
 }
 

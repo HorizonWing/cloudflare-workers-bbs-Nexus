@@ -1,12 +1,12 @@
 import type { Ctx } from '../types';
 import type { Category, User } from '../lib/types';
-import { formatDate, formatDateTime, formatRelative } from '../lib/i18n';
+import { categoryName, formatDate, formatDateTime, formatRelative } from '../lib/i18n';
 import { isMuted } from '../lib/db';
 import { escapeHtml as e, excerptOf, topicPath } from '../lib/utils';
 import { avatar, csrfField, emptyState, icon, pagination, roleBadge } from './ui';
 import { layout } from './layout';
 import { VISIBILITIES, visibilityLabelKey } from '../lib/visibility';
-import { visibilityListForm } from './visibility';
+import { visibilityChipsForm } from './visibility';
 
 function adminNav(ctx: Ctx, active: string): string {
   const isAdminUser = ctx.user?.role === 'admin';
@@ -214,6 +214,7 @@ export interface AdminTopicRow {
   created_at: number;
   author_username: string;
   author_name: string;
+  category_id: number;
   category_name: string;
   /** 帖子自设值；NULL = 继承板块 */
   own_visibility?: string | null;
@@ -236,35 +237,71 @@ function topicActionForm(
   t: AdminTopicRow,
   action: string,
   label: string,
-  opts: { danger?: boolean; icon?: string; confirm?: boolean } = {},
+  opts: { danger?: boolean; icon?: string; confirm?: boolean; className?: string } = {},
 ): string {
   return `<form method="post" action="/admin/topics/${t.id}"${opts.confirm ? ` data-confirm="${e(ctx.t('admin.confirmDelete'))}"` : ''}>
     ${csrfField(ctx)}
     <input type="hidden" name="action" value="${action}" />
     <input type="hidden" name="q" value="${e(ctx.query.get('q') || '')}" />
     <input type="hidden" name="status" value="${e(ctx.query.get('status') || '')}" />
-    <button class="dropdown-item ${opts.danger ? 'is-danger' : ''}" type="submit">${
+    <input type="hidden" name="page" value="${e(ctx.query.get('page') || '')}" />
+    <button class="${opts.className || 'dropdown-item'}${opts.danger ? ' is-danger' : ''}" type="submit">${
       opts.icon ? icon(opts.icon, 15) : ''
     }${e(label)}</button>
   </form>`;
 }
 
 function topicVisibilityForm(ctx: Ctx, t: AdminTopicRow): string {
-  return `<div class="vis-group">
-    <div class="vis-group-head">${e(ctx.t('visibility.label'))}</div>
-    ${visibilityListForm(ctx, {
+  return `<div class="admin-panel-group">
+    <div class="admin-panel-label">${e(ctx.t('visibility.label'))}</div>
+    ${visibilityChipsForm(ctx, {
       action: `/admin/topics/${t.id}/visibility`,
       csrf: ctx.csrf,
       current: t.own_visibility || '',
-      hidden: { q: ctx.query.get('q') || '', status: ctx.query.get('status') || '' },
-      label: ctx.t('visibility.label'),
+      hidden: { q: ctx.query.get('q') || '', status: ctx.query.get('status') || '', page: ctx.query.get('page') || '' },
+      idPrefix: `vis-topic-${t.id}`,
     })}
+  </div>`;
+}
+
+/** 改板块：目标板块与当前相同时服务端直接回跳、不写库；可见性由服务端按「取严」收敛 */
+function topicCategoryForm(ctx: Ctx, t: AdminTopicRow, categories: Category[]): string {
+  const options = categories
+    .map(
+      (c) =>
+        `<option value="${c.id}"${c.id === t.category_id ? ' selected' : ''}>${e(
+          categoryName({ name: c.name, name_en: c.name_en }, ctx.locale),
+        )}</option>`,
+    )
+    .join('');
+  return `<div class="admin-panel-group">
+    <div class="admin-panel-label">${e(ctx.t('admin.moveCategory'))}</div>
+    <form class="admin-move-form" method="post" action="/admin/topics/${t.id}">
+      ${csrfField(ctx)}
+      <input type="hidden" name="action" value="category" />
+      <input type="hidden" name="q" value="${e(ctx.query.get('q') || '')}" />
+      <input type="hidden" name="status" value="${e(ctx.query.get('status') || '')}" />
+      <input type="hidden" name="page" value="${e(ctx.query.get('page') || '')}" />
+      <select class="select select-sm" name="category_id" aria-label="${e(ctx.t('admin.moveTo'))}">${options}</select>
+      <button class="btn btn-primary btn-xs" type="submit">${icon('check', 14)}${e(ctx.t('action.save'))}</button>
+    </form>
   </div>`;
 }
 
 export function adminTopics(
   ctx: Ctx,
-  data: { tab: 'topics' | 'replies'; q: string; status: string; page: number; totalPages: number; total: number; topics: AdminTopicRow[]; replies: any[] },
+  data: {
+    tab: 'topics' | 'replies';
+    q: string;
+    status: string;
+    page: number;
+    totalPages: number;
+    total: number;
+    topics: AdminTopicRow[];
+    replies: any[];
+    /** 改板块的目标列表；回复 tab 用不到，可缺省 */
+    categories?: Category[];
+  },
 ): string {
   const tabHref = (tab: 'topics' | 'replies') =>
     `/admin/topics?tab=${tab}${data.q ? `&q=${encodeURIComponent(data.q)}` : ''}`;
@@ -281,42 +318,66 @@ export function adminTopics(
     .map((t) => {
       const staffActions = [
         topicActionForm(ctx, t, t.is_pinned ? 'unpin' : 'pin', ctx.t(t.is_pinned ? 'admin.unpin' : 'admin.pin'), {
-          icon: t.is_pinned ? 'pin' : 'pin',
+          icon: 'pin',
+          className: 'admin-panel-item',
         }),
         topicActionForm(ctx, t, t.is_locked ? 'unlock' : 'lock', ctx.t(t.is_locked ? 'admin.unlock' : 'admin.lock'), {
           icon: t.is_locked ? 'unlock' : 'lock',
+          className: 'admin-panel-item',
         }),
-        topicActionForm(ctx, t, 'feature', ctx.t(t.is_featured ? 'admin.unfeature' : 'admin.feature'), { icon: 'sparkles' }),
-        topicActionForm(ctx, t, 'delete', ctx.t('admin.delete'), { icon: 'trash', danger: true, confirm: true }),
+        topicActionForm(ctx, t, 'feature', ctx.t(t.is_featured ? 'admin.unfeature' : 'admin.feature'), {
+          icon: 'sparkles',
+          className: 'admin-panel-item',
+        }),
+        topicActionForm(ctx, t, 'delete', ctx.t('admin.delete'), {
+          icon: 'trash',
+          danger: true,
+          confirm: true,
+          className: 'admin-panel-item',
+        }),
       ].join('');
-      return `<article class="admin-row">
-        <div class="admin-row-main">
-          <a class="admin-row-title" href="${topicPath({ id: t.id })}">${e(t.title)}</a>
-          <div class="admin-row-meta">
-            <a href="/u/${e(t.author_username)}">${e(t.author_name)}</a>
-            <span class="meta-dot">·</span>
-            <span>${e(t.category_name)}</span>
-            <span class="meta-dot">·</span>
-            <time datetime="${new Date(t.created_at).toISOString()}">${e(formatRelative(t.created_at, ctx.locale, ctx.t))}</time>
-            ${
-              t.visibility && t.visibility !== 'public'
-                ? `<span class="pill pill-lock">${icon('shield', 11)}${e(
-                    ctx.t(visibilityLabelKey(t.visibility as 'public')),
-                  )}${t.own_visibility ? '' : ` · ${e(ctx.t('visibility.inheritShort'))}`}</span>`
-                : ''
-            }
+      // 整行是 <details>：展开面板参与文档流，把下面的行推开，任何视口高度都点得到全部操作。
+      // summary 的内容模型是 phrasing content，所以行内元素统一用 span（CSS 负责布局），
+      // 不能放 div —— 浏览器能渲染，但标记本身是非法的。
+      return `<details class="admin-row admin-row-topic">
+        <summary class="admin-row-line">
+          <span class="admin-row-main">
+            <a class="admin-row-title" href="${topicPath({ id: t.id })}">${e(t.title)}</a>
+            <span class="admin-row-meta">
+              <a href="/u/${e(t.author_username)}">${e(t.author_name)}</a>
+              <span class="meta-dot">·</span>
+              <span>${e(t.category_name)}</span>
+              <span class="meta-dot">·</span>
+              <time datetime="${new Date(t.created_at).toISOString()}">${e(formatRelative(t.created_at, ctx.locale, ctx.t))}</time>
+              ${
+                t.visibility && t.visibility !== 'public'
+                  ? `<span class="pill pill-lock">${icon('shield', 11)}${e(
+                      ctx.t(visibilityLabelKey(t.visibility as 'public')),
+                    )}${t.own_visibility ? '' : ` · ${e(ctx.t('visibility.inheritShort'))}`}</span>`
+                  : ''
+              }
+            </span>
+          </span>
+          <span class="admin-row-status">${topicStatusBadges(ctx, t) || `<span class="muted admin-status-none">—</span>`}</span>
+          <span class="admin-row-stats">
+            <span class="admin-stat"><b>${t.reply_count}</b>${e(ctx.t('user.replies'))}</span>
+            <span class="admin-stat"><b>${t.views}</b>${e(ctx.t('home.stats.views'))}</span>
+          </span>
+          <span class="admin-row-toggle btn btn-ghost btn-xs" aria-hidden="true">${icon('more', 15)}<span class="row-actions-label">${e(
+            ctx.t('admin.actions'),
+          )}</span></span>
+        </summary>
+        <div class="admin-row-panel">
+          <div class="admin-panel-col">
+            ${topicCategoryForm(ctx, t, data.categories || [])}
+            ${topicVisibilityForm(ctx, t)}
+          </div>
+          <div class="admin-panel-col admin-panel-actions">
+            <div class="admin-panel-label">${e(ctx.t('admin.actions'))}</div>
+            ${staffActions}
           </div>
         </div>
-        <div class="admin-row-status">${topicStatusBadges(ctx, t) || `<span class="muted admin-status-none">—</span>`}</div>
-        <div class="admin-row-stats">
-          <span class="admin-stat"><b>${t.reply_count}</b>${e(ctx.t('user.replies'))}</span>
-          <span class="admin-stat"><b>${t.views}</b>${e(ctx.t('home.stats.views'))}</span>
-        </div>
-        <details class="dropdown row-actions">
-          <summary class="btn btn-ghost btn-xs" aria-label="${e(ctx.t('admin.actions'))}">${icon('more', 15)}<span class="row-actions-label">${e(ctx.t('admin.actions'))}</span></summary>
-          <div class="dropdown-panel">${topicVisibilityForm(ctx, t)}<div class="dropdown-sep"></div>${staffActions}</div>
-        </details>
-      </article>`;
+      </details>`;
     })
     .join('');
 
@@ -635,6 +696,8 @@ const AUDIT_ACTION_KEYS: Record<string, string> = {
   'topic.feature': 'audit.topic.feature',
   'topic.delete': 'audit.topic.delete',
   'topic.restore': 'audit.topic.restore',
+  'topic.category': 'audit.topic.category',
+  'topic.visibility': 'audit.topic.visibility',
   'post.delete': 'audit.post.delete',
   'category.create': 'audit.category.create',
   'category.update': 'audit.category.update',

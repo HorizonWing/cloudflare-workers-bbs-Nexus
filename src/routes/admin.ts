@@ -27,6 +27,16 @@ function guard(ctx: Ctx, adminOnly = false): Response | null {
   return null;
 }
 
+/** 操作完成后的回跳地址：保留列表页的 q / status / page，避免翻页后跳回首屏 */
+function topicsBack(ctx: Ctx): string {
+  const q = String(ctx.form?.get('q') || '');
+  const status = String(ctx.form?.get('status') || '');
+  const page = String(ctx.form?.get('page') || '');
+  return `/admin/topics?tab=topics${q ? `&q=${encodeURIComponent(q)}` : ''}${
+    status ? `&status=${encodeURIComponent(status)}` : ''
+  }${page ? `&page=${encodeURIComponent(page)}` : ''}`;
+}
+
 get('/admin', async (ctx) => {
   const denied = guard(ctx);
   if (denied) return denied;
@@ -302,7 +312,7 @@ get('/admin/topics', async (ctx) => {
 
   const [rows, total] = await Promise.all([
     ctx.env.DB.prepare(
-      `SELECT t.id, t.title, t.is_pinned, t.is_locked, t.is_featured, t.is_deleted,
+      `SELECT t.id, t.title, t.category_id, t.is_pinned, t.is_locked, t.is_featured, t.is_deleted,
               t.reply_count, t.like_count, t.views, t.created_at,
               t.visibility AS own_visibility, c.visibility AS category_visibility,
               COALESCE(t.visibility, c.visibility, 'admin') AS visibility,
@@ -329,6 +339,7 @@ get('/admin/topics', async (ctx) => {
       totalPages: Math.max(1, Math.ceil(totalCount / perPage)),
       topics: rows.results ?? [],
       replies: [],
+      categories: await getCategories(ctx.env),
     }),
   );
 });
@@ -359,8 +370,54 @@ post('/admin/topics/:id', async (ctx) => {
     ]);
     await logAudit(ctx.env, { actorId: ctx.user!.id, action: 'topic.delete', targetType: 'topic', targetId: id, detail: String(topic.title).slice(0, 60) });
 
-    const back = `/admin/topics?tab=topics${ctx.form?.get('q') ? `&q=${encodeURIComponent(String(ctx.form.get('q')))}` : ''}${ctx.form?.get('status') ? `&status=${encodeURIComponent(String(ctx.form.get('status')))}` : ''}`;
-    return ctx.redirect(back, 'admin.topicDeleted');
+    return ctx.redirect(topicsBack(ctx), 'admin.topicDeleted');
+  }
+
+  // 改板块：帖子连同首楼与回复一起搬家，两个板块的计数必须守恒
+  if (action === 'category') {
+    const topic = await ctx.env.DB.prepare(
+      'SELECT id, category_id, visibility, reply_count FROM topics WHERE id = ? AND is_deleted = 0',
+    )
+      .bind(id)
+      .first<{ id: number; category_id: number; visibility: string | null; reply_count: number }>();
+    if (!topic) return ctx.html(errorPage(ctx, 404), 404);
+
+    const targetId = parseIntParam(String(ctx.form?.get('category_id') || ''), 0);
+    const target = targetId ? await getCategoryById(ctx.env, targetId) : null;
+    if (!target) return ctx.html(errorPage(ctx, 400, ctx.t('error.badRequest')), 400);
+
+    if (targetId === topic.category_id) return ctx.redirect(topicsBack(ctx), 'admin.saved');
+
+    // 有效可见性 = 取严(帖子自设, 板块默认)。挪进更严的板块时，帖子里更宽松的自设值已经没有意义，
+    // 留着只会让人误以为它还是公开的——直接收敛成继承。
+    const own = topic.visibility ? normalizeVisibility(topic.visibility) : null;
+    const targetVis = normalizeVisibility(target.visibility);
+    const nextVisibility = own && stricter(own, targetVis) === own ? own : null;
+    const postCount = topic.reply_count + 1;
+
+    await ctx.env.DB.batch([
+      ctx.env.DB.prepare(
+        'UPDATE categories SET topic_count = MAX(topic_count - 1, 0), post_count = MAX(post_count - ?, 0) WHERE id = ?',
+      ).bind(postCount, topic.category_id),
+      ctx.env.DB.prepare('UPDATE categories SET topic_count = topic_count + 1, post_count = post_count + ? WHERE id = ?').bind(
+        postCount,
+        targetId,
+      ),
+      ctx.env.DB.prepare('UPDATE topics SET category_id = ?, visibility = ?, updated_at = ? WHERE id = ?').bind(
+        targetId,
+        nextVisibility,
+        now,
+        id,
+      ),
+    ]);
+    await logAudit(ctx.env, {
+      actorId: ctx.user!.id,
+      action: 'topic.category',
+      targetType: 'topic',
+      targetId: id,
+      detail: `${topic.category_id} -> ${targetId}`,
+    });
+    return ctx.redirect(topicsBack(ctx), 'admin.topicMoved');
   }
 
   const sql: Record<string, string> = {
@@ -374,8 +431,7 @@ post('/admin/topics/:id', async (ctx) => {
   await ctx.env.DB.prepare(sql[action]).bind(now, id).run();
   await logAudit(ctx.env, { actorId: ctx.user!.id, action: `topic.${action}`, targetType: 'topic', targetId: id });
 
-  const back = `/admin/topics?tab=topics${ctx.form?.get('q') ? `&q=${encodeURIComponent(String(ctx.form.get('q')))}` : ''}${ctx.form?.get('status') ? `&status=${encodeURIComponent(String(ctx.form.get('status')))}` : ''}`;
-  return ctx.redirect(back, 'admin.saved');
+  return ctx.redirect(topicsBack(ctx), 'admin.saved');
 });
 
 /** 单独改帖子可见性：空值 = 继承板块；不得低于板块默认 */
@@ -406,8 +462,7 @@ post('/admin/topics/:id/visibility', async (ctx) => {
     detail: target ?? '(inherit)',
   });
 
-  const back = `/admin/topics?tab=topics${ctx.form?.get('q') ? `&q=${encodeURIComponent(String(ctx.form.get('q')))}` : ''}${ctx.form?.get('status') ? `&status=${encodeURIComponent(String(ctx.form.get('status')))}` : ''}`;
-  return ctx.redirect(back, 'visibility.saved');
+  return ctx.redirect(topicsBack(ctx), 'visibility.saved');
 });
 
 post('/admin/posts/:id/delete', async (ctx) => {

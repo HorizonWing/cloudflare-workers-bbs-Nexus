@@ -8,7 +8,7 @@ import { layout } from './layout';
 import { enabledProviders } from '../lib/oauth';
 import { imgbedEnabled } from '../lib/imgbed';
 import { effectiveVisibility, visibilityLabelKey, type Visibility } from '../lib/visibility';
-import { visibilityChips, visibilityDefaultFor, visibilityListForm } from './visibility';
+import { visibilityChips, visibilityChipsForm, visibilityDefaultFor } from './visibility';
 import { renderCached, refreshPostHtml } from '../lib/render-cache';
 import { turnstileWidget } from '../lib/turnstile';
 import { extractMediaKeys } from '../lib/uploads';
@@ -239,14 +239,13 @@ export function topicPage(
     bookmarked: boolean;
     following?: boolean;
     reactions?: Map<number, { emoji: string; count: number; mine: boolean }[]>;
-    canModerate: boolean;
     sort: 'asc' | 'desc';
     sidebar: string;
     /** 首楼（文章正文）。翻页后不在 posts 里时由路由单独取回并传入 */
     opPost?: PostRow | null;
   },
 ): string {
-  const { topic, posts, canModerate } = data;
+  const { topic, posts } = data;
   const totalPosts = topic.reply_count + 1;
   const query = new URLSearchParams(data.sort === 'desc' ? { sort: 'desc' } : {});
   // 规范地址只算一次：所有内链、分享链接、canonical 都用同一个
@@ -308,7 +307,7 @@ export function topicPage(
               ${topic.is_locked ? '' : `<a class="btn btn-primary btn-xs topic-reply-btn" href="#replyForm">${icon('reply', 14)}${e(ctx.t('topic.reply'))}</a>`}`
               : `<a class="btn btn-ghost btn-xs" href="/login?next=${tp}">${e(ctx.t('nav.login'))}</a>`
           }
-          ${canModerate || ctx.user?.id === topic.author_id ? moderateMenu(ctx, topic, canModerate) : ''}
+          ${ctx.user?.id === topic.author_id ? authorTopicMenu(ctx, topic) : ''}
         </div>
       </div>
     </header>`;
@@ -330,7 +329,7 @@ export function topicPage(
               : ''
           }
           ${shareAndCopy(ctx, opener, topic)}
-          ${postOwnActions(ctx, opener, canModerate)}
+          ${postOwnActions(ctx, opener)}
         </footer>
       </article>`
     : '';
@@ -342,7 +341,6 @@ export function topicPage(
         p,
         topic,
         p.position,
-        canModerate,
         data.reactions?.get(p.id) || [],
         p.author_id === topic.author_id,
       ),
@@ -595,40 +593,31 @@ function reactionBar(ctx: Ctx, postId: number, reactions: { emoji: string; count
   </div>`;
 }
 
-function moderateMenu(ctx: Ctx, topic: TopicRow, isStaffViewer = true): string {
-  const action = (name: string, label: string, iconName: string, danger = false) =>
-    `<form method="post" action="/moderate/topic/${topic.id}">
-      ${csrfField(ctx)}
-      <input type="hidden" name="action" value="${name}" />
-      <button class="dropdown-item ${danger ? 'is-danger' : ''}" type="submit">${icon(iconName, 15)}${e(label)}</button>
-    </form>`;
-
-  // 可见性：下拉里用竖列表（面板只有 ~208px 宽，横向并排会被截断），点击即提交
-  const visForm = visibilityListForm(ctx, {
-    action: `/moderate/topic/${topic.id}`,
-    csrf: ctx.csrf,
-    current: topic.own_visibility || '',
-    hidden: { action: 'visibility' },
-    label: ctx.t('visibility.label'),
-  });
-
+/**
+ * 详情页「操作」菜单 —— 只服务作者本人，只放作者对自己内容的操作。
+ *
+ * 边界：前台不承载任何站务/后台操作。置顶、锁定、加精、改板块、删除他人内容
+ * 一律只在 /admin/topics 出现；前台连「去后台管理」的跳转都不放，否则菜单会随
+ * 权限继续膨胀（可见性竖列表曾把面板顶出视口）。
+ * 可见性属于作者对自己帖子的设置（发帖时也由作者选择），不是站务动作，保留在前台。
+ */
+function authorTopicMenu(ctx: Ctx, topic: TopicRow): string {
   return `<details class="dropdown moderate-menu">
       <summary class="btn btn-ghost btn-xs">${icon('settings', 14)}${e(ctx.t('admin.actions'))}</summary>
       <div class="dropdown-panel">
-        <div class="vis-group">
-          <div class="vis-group-head">${e(ctx.t('visibility.label'))}</div>
-          ${visForm}
-        </div>
+        ${visibilityChipsForm(ctx, {
+          action: `/moderate/topic/${topic.id}`,
+          csrf: ctx.csrf,
+          current: topic.own_visibility || '',
+          hidden: { action: 'visibility' },
+          idPrefix: `vis-topic-${topic.id}`,
+        })}
         <div class="dropdown-sep"></div>
-        ${
-          isStaffViewer
-            ? `${topic.is_pinned ? action('unpin', ctx.t('topic.unpin'), 'pin') : action('pin', ctx.t('topic.pin'), 'pin')}
-        ${topic.is_locked ? action('unlock', ctx.t('topic.unlock'), 'unlock') : action('lock', ctx.t('topic.lock'), 'lock')}
-        ${action('feature', ctx.t('topic.featured'), 'sparkles')}
-        <div class="dropdown-sep"></div>`
-            : ''
-        }
-        ${action('delete', ctx.t('topic.delete'), 'trash', true)}
+        <form method="post" action="/moderate/topic/${topic.id}" data-confirm="${e(ctx.t('admin.confirmDelete'))}">
+          ${csrfField(ctx)}
+          <input type="hidden" name="action" value="delete" />
+          <button class="dropdown-item is-danger" type="submit">${icon('trash', 15)}${e(ctx.t('topic.delete'))}</button>
+        </form>
       </div>
     </details>`;
 }
@@ -674,20 +663,19 @@ function reportMenu(ctx: Ctx, post: PostRow, topic: TopicRow): string {
     </details>`;
 }
 
-function postOwnActions(ctx: Ctx, post: PostRow, canModerate: boolean): string {
-  return `${
-    ctx.user?.id === post.author_id
-      ? `<a class="btn-text" href="/post/${post.id}/edit">${icon('edit', 15)}${e(ctx.t('edit.action'))}</a>`
-      : ''
-  }
-  ${
-    canModerate
-      ? `<form method="post" action="/moderate/post/${post.id}" data-confirm="${e(ctx.t('admin.confirmDelete'))}">
-          ${csrfField(ctx)}<input type="hidden" name="action" value="delete" />
-          <button class="btn-text is-danger" type="submit">${icon('trash', 15)}${e(ctx.t('topic.deletePost'))}</button>
-        </form>`
-      : ''
-  }`;
+/**
+ * 楼层操作：作者本人可编辑、可删除自己的回复。
+ *
+ * 边界：站务删除他人回复属于后台动作，走 /admin/topics 的回复列表；
+ * 这里只渲染「我是这层作者」时才有意义的两项（边界见 authorTopicMenu 注释）。
+ */
+function postOwnActions(ctx: Ctx, post: PostRow): string {
+  if (ctx.user?.id !== post.author_id) return '';
+  return `<a class="btn-text" href="/post/${post.id}/edit">${icon('edit', 15)}${e(ctx.t('edit.action'))}</a>
+    <form method="post" action="/moderate/post/${post.id}" data-confirm="${e(ctx.t('admin.confirmDelete'))}">
+      ${csrfField(ctx)}<input type="hidden" name="action" value="delete" />
+      <button class="btn-text is-danger" type="submit">${icon('trash', 15)}${e(ctx.t('topic.deletePost'))}</button>
+    </form>`;
 }
 
 /** 评论区的一条回复：左侧头像 + 右侧正文，贴近博客评论样式 */
@@ -696,7 +684,6 @@ function commentCard(
   post: PostRow,
   topic: TopicRow,
   floor: number,
-  canModerate: boolean,
   reactions: { emoji: string; count: number; mine: boolean }[] = [],
   isAuthorReply = false,
 ): string {
@@ -739,7 +726,7 @@ function commentCard(
         }
         ${shareAndCopy(ctx, post, topic)}
         ${reportMenu(ctx, post, topic)}
-        ${postOwnActions(ctx, post, canModerate)}
+        ${postOwnActions(ctx, post)}
       </div>
     </div>
   </article>`;

@@ -15,6 +15,7 @@ This directory contains guidelines for backend development. Fill in each file wi
 | Guide | Description | Status |
 |-------|-------------|--------|
 | [Directory Structure](./directory-structure.md) | Module organization and file layout | To fill |
+| [Front/Back-office Boundary](./front-back-office-boundary.md) | 前台只放作者自助操作；站务动作只能在 /admin | Done |
 | [Database Guidelines](./database-guidelines.md) | ORM patterns, queries, migrations | To fill |
 | [Markdown Rendering](./markdown-rendering.md) | renderMarkdown（marked + sanitize）/ renderer_version 自愈 / 摘要清理 / 表格契约 | Done |
 | [Anti-bot & Turnstile](./anti-bot-and-turnstile.md) | 分层防护、读路径必须匿名、Turnstile 接入写法与测试密钥 | Done |

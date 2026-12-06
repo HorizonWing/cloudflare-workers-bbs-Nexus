@@ -78,56 +78,61 @@ export function visibilityDefaultFor(categoryVisibility: string | null | undefin
   return normalizeVisibility(categoryVisibility || 'public');
 }
 
-/* ------------------------------------------------------------------ 下拉内竖列表 */
+/* ------------------------------------------------------------------ 下拉内分段按钮（紧凑） */
 
-export interface ListFormOptions {
+export interface ChipsFormOptions {
   /** 表单 POST 地址 */
   action: string;
   /** 当前值；空串表示「继承板块」 */
   current: string;
   /** CSRF 令牌 */
   csrf: string;
-  /** 额外隐藏字段（后台的 q / status / action 等） */
+  /** 额外隐藏字段（back / action 等） */
   hidden?: Record<string, string>;
   /** 字段名，默认 visibility */
   name?: string;
-  /** 是否提供「继承板块」行；默认 true */
+  /** 是否提供「继承板块」选项；默认 true */
   allowInherit?: boolean;
-  /** 分组标签，默认「可见性」 */
-  label?: string;
+  /** id 前缀，同一页多个表单时避免冲突 */
+  idPrefix?: string;
 }
 
 /**
- * 下拉面板里的可见性竖列表：每行本身就是提交按钮，点击立即生效。
+ * 详情页操作面板里的可见性：两行 chips + 保存。
  *
- * 之所以不用分段按钮：下拉面板只有 ~208px 宽，四档横向并排会被截断成
- * 「继承板块（」这种残字；竖列表在同样宽度下能完整表达，且省掉保存按钮。
+ * 之前用竖列表（每行即按钮），面板高度约 395px，移动端会把底部的删除项顶出视口。
+ * chips 排成两行后高度减半，并且保留「不点即不提交」的显式保存语义——
+ * 下拉面板里误触一档就改掉帖子权限，代价比多点一次保存大。
  */
-export function visibilityListForm(ctx: Ctx, opts: ListFormOptions): string {
+export function visibilityChipsForm(ctx: Ctx, opts: ChipsFormOptions): string {
   const name = opts.name || 'visibility';
-  const allowInherit = opts.allowInherit !== false;
-  const options = VISIBILITIES.filter((v) => canPostAt(v, ctx.user));
+  const prefix = opts.idPrefix || `vis-panel-${name}`;
+  const current = opts.current;
 
-  const row = (value: string, label: string, iconName: string, isCurrent: boolean) =>
-    `<button class="vis-list-item${isCurrent ? ' is-current' : ''}" type="submit"
-        name="${e(name)}" value="${e(value)}"${isCurrent ? ' aria-current="true"' : ''}>
-        <span class="vis-list-icon">${icon(iconName, 15)}</span>
-        <span class="vis-list-label">${e(label)}</span>
-        <span class="vis-list-check">${icon('check', 14)}</span>
-      </button>`;
-
-  const rows = [
-    allowInherit ? row('', ctx.t('visibility.inherit'), 'listIcon', opts.current === '') : '',
-    ...options.map((v) => row(v, ctx.t(visibilityLabelKey(v)), VISIBILITY_ICONS[v] || 'globe', opts.current === v)),
-  ].join('');
+  // 当前档位高于查看者可选范围时（例如站务打开一帖 admin 档、而 chips 只渲染到 staff），
+  // 没有任何 radio 会被 checked。此时直接点「保存」会提交空串，服务端按「继承板块」处理，
+  // 等于把帖子静默降级——补一个同名默认值，保证不改选时保存的是原值。
+  // 放在 chips 之后：若用户改选了某档，checked 的 radio 在文档序里更靠前，仍会优先被读取。
+  const selectable = VISIBILITIES.filter((v) => canPostAt(v, ctx.user));
+  const fallback =
+    current !== '' && !selectable.includes(normalizeVisibility(current)) ? normalizeVisibility(current) : null;
 
   const hidden = Object.entries(opts.hidden || {})
     .map(([k, v]) => `<input type="hidden" name="${e(k)}" value="${e(v)}" />`)
     .join('');
 
-  return `<form method="post" action="${e(opts.action)}">
+  return `<form class="vis-panel-form" method="post" action="${e(opts.action)}">
       <input type="hidden" name="_csrf" value="${e(opts.csrf)}" />
       ${hidden}
-      <div class="vis-list" role="group" aria-label="${e(opts.label || ctx.t('visibility.label'))}">${rows}</div>
+      ${visibilityChips(ctx, {
+        name,
+        selected: normalizeVisibility(current),
+        inheritSelected: current === '',
+        allowInherit: opts.allowInherit !== false,
+        idPrefix: prefix,
+        size: 'sm',
+      })}
+      ${fallback ? `<input type="hidden" name="${e(name)}" value="${e(fallback)}" />` : ''}
+      <button class="btn btn-primary btn-xs vis-panel-save" type="submit">${e(ctx.t('action.save'))}</button>
     </form>`;
 }

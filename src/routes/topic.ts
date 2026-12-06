@@ -28,7 +28,6 @@ import { isMuted, logAudit } from '../lib/db';
 import { buildSidebar } from '../views/layout';
 import { composePage, editPage, errorPage, topicPage } from '../views/pages';
 import { parseIntParam, permanentRedirectResponse, topicPath, clientIp } from '../lib/utils';
-import { isStaff } from '../lib/auth';
 import {
   canView,
   canPostAt,
@@ -127,7 +126,6 @@ async function renderTopicPage(ctx: Ctx, topic: TopicRow): Promise<Response> {
       bookmarked,
       following,
       reactions,
-      canModerate: isStaff(ctx.user),
       sort,
       sidebar,
       opPost,
@@ -405,8 +403,16 @@ post('/post/:id/edit', async (ctx) => {
   return ctx.redirect(`${editBack}?page=${pageOfPosition(result.position)}#p${postId}`, 'topic.editSuccess');
 });
 
-/* ------------------------------------------------------------------ 版务 */
+/* ------------------------------------------------------------------ 作者自助（前台） */
 
+/**
+ * 前台的帖子操作只服务作者本人：
+ *   - visibility：作者改自己帖子的可见性（发帖时也是作者自己选的，属于作者设置）
+ *   - delete：作者删自己的帖子
+ *
+ * 边界：站务的置顶 / 锁定 / 加精 / 可见性 / 删除他人帖子 / 改板块，一律只走 /admin/topics。
+ * 前台路由不再接受「staff 对他人内容」的分支，权限判断因此不存在两处实现。
+ */
 post('/moderate/topic/:id', async (ctx) => {
   const id = parseIntParam(ctx.params.id, 0);
   const topic = await getTopic(ctx.env, id);
@@ -414,13 +420,11 @@ post('/moderate/topic/:id', async (ctx) => {
   if (!ctx.user) return ctx.redirect('/login');
 
   const action = String(ctx.form?.get('action') || '');
-  const staff = isStaff(ctx.user);
   const author = ctx.user.id === topic.author_id;
+  if (!author) return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
 
-  // 改可见性：作者可改自己的帖子，staff 可改任意帖子；一律不得低于板块默认
+  // 改可见性：一律不得低于板块默认
   if (action === 'visibility') {
-    if (!staff && !author) return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
-
     const category = await getCategoryById(ctx.env, topic.category_id);
     const categoryVis = effectiveVisibility(null, category);
     const wanted = String(ctx.form?.get('visibility') || '');
@@ -443,42 +447,13 @@ post('/moderate/topic/:id', async (ctx) => {
     return ctx.redirect(back.startsWith('/') ? back : topicPath(topic), 'visibility.saved');
   }
 
-  if (!staff && !(author && action === 'delete')) {
-    return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
-  }
+  if (action !== 'delete') return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
 
-  const now = Date.now();
-  switch (action) {
-    case 'pin':
-      await ctx.env.DB.prepare('UPDATE topics SET is_pinned = 1, updated_at = ? WHERE id = ?').bind(now, id).run();
-      break;
-    case 'unpin':
-      await ctx.env.DB.prepare('UPDATE topics SET is_pinned = 0, updated_at = ? WHERE id = ?').bind(now, id).run();
-      break;
-    case 'lock':
-      await ctx.env.DB.prepare('UPDATE topics SET is_locked = 1, updated_at = ? WHERE id = ?').bind(now, id).run();
-      break;
-    case 'unlock':
-      await ctx.env.DB.prepare('UPDATE topics SET is_locked = 0, updated_at = ? WHERE id = ?').bind(now, id).run();
-      break;
-    case 'feature':
-      await ctx.env.DB.prepare('UPDATE topics SET is_featured = 1 - is_featured, updated_at = ? WHERE id = ?')
-        .bind(now, id)
-        .run();
-      break;
-    case 'delete':
-      await ctx.env.DB.prepare('UPDATE topics SET is_deleted = 1, updated_at = ? WHERE id = ?').bind(now, id).run();
-      return author && !staff
-        ? ctx.redirect('/', 'admin.topicDeleted')
-        : ctx.redirect(topicPath(topic), 'admin.topicDeleted');
-    default:
-      return ctx.html(errorPage(ctx, 400, ctx.t('error.badRequest')), 400);
-  }
-
-  const back = String(ctx.form?.get('back') || '');
-  return ctx.redirect(back.startsWith('/') ? back : topicPath(topic));
+  await ctx.env.DB.prepare('UPDATE topics SET is_deleted = 1, updated_at = ? WHERE id = ?').bind(Date.now(), id).run();
+  return ctx.redirect('/', 'admin.topicDeleted');
 });
 
+/** 作者删除自己的回复（前台自助）。站务删除任意回复走 /admin/posts/:id/delete。 */
 post('/moderate/post/:id', async (ctx) => {
   const id = parseIntParam(ctx.params.id, 0);
   if (!ctx.user) return ctx.redirect('/login');
@@ -486,9 +461,7 @@ post('/moderate/post/:id', async (ctx) => {
     .bind(id)
     .first<{ id: number; topic_id: number; author_id: string; content: string }>();
   if (!target) return ctx.html(errorPage(ctx, 404), 404);
-  if (!isStaff(ctx.user) && ctx.user.id !== target.author_id) {
-    return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
-  }
+  if (ctx.user.id !== target.author_id) return ctx.html(errorPage(ctx, 403, ctx.t('error.noPermission')), 403);
 
   const oldKeys = extractMediaKeys(target.content || '');
 
