@@ -19,6 +19,10 @@ export interface Env {
   /** 设为 off 可临时关闭应用层 bot 拦截（默认开启） */
   BOT_GUARD?: string;
 
+  /** Cloudflare Turnstile：写路径的验证。两项都配齐才启用，缺省时整条链路关闭 */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET?: string;
+
   /** 外部图床：根地址（如 https://img.lovou.eu.org），与 IMGBED_AUTH_CODE 同时配置才会启用上传 */
   IMGBED_URL?: string;
   /** 外部图床认证码（secret，切勿写进 wrangler.toml 的 vars） */

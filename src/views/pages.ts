@@ -9,7 +9,8 @@ import { enabledProviders } from '../lib/oauth';
 import { imgbedEnabled } from '../lib/imgbed';
 import { effectiveVisibility, visibilityLabelKey, type Visibility } from '../lib/visibility';
 import { visibilityChips, visibilityDefaultFor, visibilityListForm } from './visibility';
-import { normalizeHeadingLevels } from '../lib/markdown';
+import { renderCached, refreshPostHtml } from '../lib/render-cache';
+import { turnstileWidget } from '../lib/turnstile';
 import { extractMediaKeys } from '../lib/uploads';
 import { mailConfigured } from '../lib/mail';
 import { verificationRequired } from '../lib/emailverify';
@@ -314,7 +315,9 @@ export function topicPage(
 
   const article = opener
     ? `<article class="article-body" id="p${opener.id}">
-        <div class="md">${normalizeHeadingLevels(opener.content_html)}</div>
+        <div class="md">${renderCached(opener.content, opener.content_html, opener.renderer_version, (html) =>
+          refreshPostHtml(ctx.env, ctx.exec, opener.id, html),
+        )}</div>
         <footer class="article-foot">
           ${likeForm(ctx, opener)}
           ${reactionBar(ctx, opener.id, data.reactions?.get(opener.id) || [])}
@@ -377,6 +380,7 @@ export function topicPage(
             <span class="char-count" data-counter-for="replyContent">0 / 20000</span>
             <button class="btn btn-primary" type="submit">${icon('reply', 16)}${e(ctx.t('topic.postReply'))}</button>
           </div>
+          ${turnstileWidget(ctx)}
         </form>`
       : `<div class="reply-cta card">
           <div>${icon('message', 20)}<span>${e(ctx.t('topic.loginToReply'))}</span></div>
@@ -477,6 +481,8 @@ export function topicPage(
     description: topic.excerpt || undefined,
     sidebar: `${topicAuthorCard(ctx, topic, opener)}${data.sidebar}`,
     noindex: topic.is_deleted === 1,
+    // 只有登录且未锁帖时页面才有可提交的写表单
+    turnstile: !!ctx.user && !topic.is_locked,
     article: {
       url: pageUrl,
       publishedAt: topic.created_at,
@@ -716,7 +722,9 @@ function commentCard(
         }
         <a class="comment-anchor" href="${tp}#p${post.id}" aria-label="permalink">#${floor}</a>
       </header>
-      <div class="md">${normalizeHeadingLevels(post.content_html)}</div>
+      <div class="md">${renderCached(post.content, post.content_html, post.renderer_version, (html) =>
+        refreshPostHtml(ctx.env, ctx.exec, post.id, html),
+      )}</div>
       <div class="comment-actions">
         ${likeForm(ctx, post)}
         ${reactionBar(ctx, post.id, reactions)}
@@ -843,6 +851,7 @@ export function composePage(
             )}</p>`
           : ''
       }
+      ${turnstileWidget(ctx)}
       <div class="compose-actions">
         <a class="btn btn-ghost" href="/">${e(ctx.t('action.cancel'))}</a>
         <button class="btn btn-primary" type="submit">${icon('plus', 16)}${e(ctx.t('compose.submit'))}</button>
@@ -850,7 +859,7 @@ export function composePage(
     </form>
   </div>`;
 
-  return layout(ctx, { body, title: ctx.t('compose.title'), noindex: true });
+  return layout(ctx, { body, title: ctx.t('compose.title'), noindex: true, turnstile: true });
 }
 
 /* ------------------------------------------------------------------ 编辑 */
@@ -990,6 +999,7 @@ export function authPage(
             <label class="label" for="password">${e(ctx.t('auth.password'))}</label>
             <input class="input" id="password" name="password" type="password" autocomplete="current-password" required minlength="8" />
           </div>
+          ${turnstileWidget(ctx)}
           <button class="btn btn-primary btn-block btn-lg" type="submit">${e(ctx.t('auth.submitLogin'))}</button>
         </form>`
       : `<form method="post" action="${mode === 'register' ? '/register' : '/setup'}" class="auth-form">
@@ -1016,6 +1026,7 @@ export function authPage(
             <label class="label" for="password2">${e(ctx.t('auth.confirmPassword'))}</label>
             <input class="input" id="password2" name="password2" type="password" autocomplete="new-password" required minlength="8" />
           </div>
+          ${turnstileWidget(ctx)}
           <button class="btn btn-primary btn-block btn-lg" type="submit">${e(
             mode === 'register' ? ctx.t('auth.submitRegister') : ctx.t('auth.setupSubmit'),
           )}</button>
@@ -1046,7 +1057,7 @@ export function authPage(
       <p class="auth-foot">© ${new Date().getFullYear()} ${e(ctx.siteName)}</p>
     </div>`;
 
-  return layout(ctx, { body, title, noindex: true, bodyClass: 'auth-body' });
+  return layout(ctx, { body, title, noindex: true, bodyClass: 'auth-body', turnstile: true });
 }
 
 /* ------------------------------------------------------------------ 个人主页 */

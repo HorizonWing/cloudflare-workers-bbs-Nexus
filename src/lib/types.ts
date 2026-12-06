@@ -70,6 +70,8 @@ export interface Post {
   author_id: string;
   content: string;
   content_html: string;
+  /** content_html 由哪个渲染器版本产出；与 RENDERER_VERSION 不一致时读路径会重渲染 */
+  renderer_version?: string | null;
   reply_to_post_id: number | null;
   position: number;
   is_deleted: number;

@@ -15,7 +15,8 @@ import { countUsers, createTopic, getUserByUsername, getUserById, hasUsers } fro
 import { getProvider } from '../lib/oauth';
 import { issueVerification } from '../lib/emailverify';
 import { authPage, errorPage } from '../views/pages';
-import { randomToken, serializeCookie } from '../lib/utils';
+import { randomToken, serializeCookie, clientIp } from '../lib/utils';
+import { verifyTurnstile } from '../lib/turnstile';
 import type { User } from '../lib/types';
 
 const OAUTH_COOKIE = 'bbs_oauth';
@@ -78,6 +79,20 @@ post('/login', async (ctx) => {
   const password = String(ctx.form?.get('password') || '');
   const next = safeNext(String(ctx.form?.get('next') || '/'));
 
+  // Turnstile 在查库之前校验：被拒的请求不消耗一次 users 查询
+  if (!(await verifyTurnstile(ctx.env, ctx.form?.get('cf-turnstile-response') as string | null, clientIp(ctx.req)))) {
+    return ctx.html(
+      authPage(ctx, {
+        mode: 'login',
+        error: ctx.t('turnstile.failed'),
+        next,
+        values: { email },
+        allowRegistration: registrationOpen(ctx),
+      }),
+      403,
+    );
+  }
+
   const user = email
     ? await ctx.env.DB.prepare('SELECT * FROM users WHERE lower(email) = ?').bind(email).first<User>()
     : null;
@@ -130,6 +145,10 @@ post('/register', async (ctx) => {
 
   const fail = (msg: string) =>
     ctx.html(authPage(ctx, { mode: 'register', error: msg, next, values: { username, email }, allowRegistration: true }), 400);
+
+  if (!(await verifyTurnstile(ctx.env, ctx.form?.get('cf-turnstile-response') as string | null, clientIp(ctx.req)))) {
+    return fail(ctx.t('turnstile.failed'));
+  }
 
   if (!isValidUsername(username)) return fail(ctx.t('auth.invalidUsername'));
   if (!isValidEmail(email)) return fail(ctx.t('auth.invalidEmail'));
@@ -196,6 +215,10 @@ post('/setup', async (ctx) => {
 
   const fail = (msg: string) =>
     ctx.html(authPage(ctx, { mode: 'setup', error: msg, values: { username, email }, allowRegistration: true }), 400);
+
+  if (!(await verifyTurnstile(ctx.env, ctx.form?.get('cf-turnstile-response') as string | null, clientIp(ctx.req)))) {
+    return fail(ctx.t('turnstile.failed'));
+  }
 
   if (!isValidUsername(username)) return fail(ctx.t('auth.invalidUsername'));
   if (!isValidEmail(email)) return fail(ctx.t('auth.invalidEmail'));

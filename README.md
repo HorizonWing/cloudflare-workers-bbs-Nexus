@@ -356,15 +356,20 @@ seed.sql                # 6 个初始板块
 ### 第 1 层：应用层拦截（已内置，`src/lib/botguard.ts`）
 
 请求进入路由和数据库之前先过 `guardRequest()`，命中即返回 `403`，**不产生任何 D1 查询**：
+不确定的流量一律**放行**，交给边缘层和写路径的人机验证处理。
 
 | 规则 | 处理 |
 | --- | --- |
-| AI 训练 / 商业采集爬虫（GPTBot、CCBot、ClaudeBot、Bytespider、AhrefsBot、SemrushBot、MJ12bot…） | 直接 403 |
-| 脚本客户端（curl、python-requests、Go-http-client、Scrapy、HeadlessChrome、sqlmap、nuclei…） | 直接 403 |
-| 空 User-Agent | 直接 403 |
 | 漏洞扫描路径（`/wp-login.php`、`/.env`、`/.git`、`/phpmyadmin`、`/actuator`…） | 直接 403 |
 | 搜索引擎（Googlebot、Bingbot、Baiduspider、YandexBot…） | 放行，但禁止访问 `/admin`、`/api/`、`/search` |
 | 社交预览（Twitterbot、TelegramBot、Discordbot、facebookexternalhit…） | 放行，分享卡片需要 |
+| 其他（含 AI 爬虫、curl 等脚本客户端） | 放行读取，写操作由 Turnstile 把关 |
+
+> **2026-12 变更**：原先的「AI 爬虫 / 脚本客户端 UA 黑名单 / 空 UA 直接 403」已退役。
+> UA 可伪造，挡不住对手，却会误伤监控探针和合法的匿名抓取，也与「读路径对匿名开放、利于 SEO」
+> 的约定冲突。数量级防护改由第 2 层边缘规则与**写路径的 Turnstile**承担：
+> 注册 / 登录 / 发帖 / 回复必须过 Cloudflare Turnstile（`src/lib/turnstile.ts`），
+> 读路径（含 sitemap、RSS、搜索引擎抓取）完全不受影响。
 
 同一层还有按 IP 的请求限流，用 **Workers 原生 Rate Limiting binding**（`wrangler.toml` 的 `[[ratelimits]]`，计数不经过 D1、不额外花 Worker 调用），超限返回 `429` + `Retry-After`：
 
@@ -377,7 +382,21 @@ seed.sql                # 6 个初始板块
 > 页面里的 CSS/JS/图标走 Workers Assets，不经过 Worker，所以「40 次/分」实际约等于每分钟浏览 40 个页面，正常使用碰不到。
 > 本地开发没有 binding 时会自动回退到 Cache API / 内存桶（阈值同上，见 `src/index.ts`）。
 
-`robots.txt` 同时声明拒绝上述 AI 爬虫（双保险），并把 `/admin`、`/api/`、`/search`、`/notifications` 等排除在收录之外。
+`robots.txt` 仍声明拒绝主流 AI 训练爬虫（对守规矩的爬虫有效），并把 `/admin`、`/api/`、`/search`、`/notifications` 等排除在收录之外。
+
+### 第 1.5 层：写路径人机验证（Cloudflare Turnstile）
+
+在 Cloudflare 控制台 **Turnstile → Add widget** 建一个 widget（托管模式即可），然后：
+
+```bash
+# site key 是公开值，写进 wrangler.toml 的 [vars]
+TURNSTILE_SITE_KEY = "0x..."
+# secret 必须走 secret，不要提交进仓库
+wrangler secret put TURNSTILE_SECRET
+```
+
+两项都配置后自动生效；**缺任一项则整条链路关闭**（本地开发、fork 自部署都不需要先申请密钥）。
+挂载位置：注册 / 登录 / 初始化管理员 / 发新帖 / 回复。私信暂不挂载。
 
 需要临时放行（例如接监控探针）：`wrangler secret put BOT_GUARD` 写入 `off`，或在 `wrangler.toml` 的 `[vars]` 里设 `BOT_GUARD = "off"`。
 
@@ -410,7 +429,8 @@ Token 权限：**Zone → Zone WAF:Edit、Bot Management:Edit、Zone:Read**。
 ### 第 3 层：用量监控与调优
 
 Workers & Pages → `cf-bbs` → Metrics 查看请求数与 CPU；D1 → `cf-bbs` → Metrics 查看行读/行写。
-若某天请求数异常飙升，先在 **Security → Events** 里按 UA / 路径筛选，再把新的 UA 关键词补进 `scripts/edge-guard.mjs` 的规则与 `src/lib/botguard.ts` 的正则，重新执行 `npm run guard` 即可。
+若某天请求数异常飙升，先在 **Security → Events** 里按 UA / 路径筛选，再把新的规则补进 `scripts/edge-guard.mjs`（边缘层，免费且不消耗 Worker 调用），重新执行 `npm run guard` 即可。
+应用层只保留「扫描路径」这类零误伤的规则，不再按 UA 猜测来访者身份。
 
 ## 常用命令
 

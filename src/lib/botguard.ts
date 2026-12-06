@@ -3,15 +3,18 @@ import type { Env } from '../env';
 /**
  * 轻量级 bot / 爬虫防护。
  *
- * 目标：在不影响真实用户与搜索引擎收录的前提下，挡掉会消耗
- * Workers 请求数与 D1 读写额度的采集器、AI 训练爬虫与脚本扫描。
- * 这是「应用层」第一道闸；边缘层（Cloudflare Bot Fight Mode + 限流规则）
- * 见 README「防爬虫」一节。
+ * 分工（2026-12 升级后）：
+ *   - **写路径**由 Cloudflare Turnstile 负责（见 lib/turnstile.ts）——平台原生、
+ *     只校验提交动作，不拦匿名阅读；
+ *   - 这里只保留两件不依赖 UA 判断的事：**扫描路径拦截**（漏洞扫描器打 /wp-admin
+ *     这类路径，命中即 403 且不查库）与**搜索引擎 / 社交预览的越权拦截**
+ *     （它们不得进入 /admin、/api、/search）。
+ *
+ * 已退役的规则：AI 爬虫 / 脚本客户端 UA 黑名单。
+ * 原因：UA 可随意伪造，挡不住真正的对手；却会误伤监控探针、合法的匿名抓取，
+ * 也让「读路径匿名可抓」的 SEO 约定变脆。数量级防护交给边缘层
+ * （Cloudflare Bot Fight Mode + 限流规则，见 README「防爬虫」一节）。
  */
-
-/** AI 训练 / 商业采集爬虫：一律拒绝，它们不带来流量，只消耗额度 */
-const AI_AND_SEO_CRAWLERS =
-  /(GPTBot|ChatGPT-User|OAI-SearchBot|CCBot|ClaudeBot|Claude-Web|anthropic-ai|Google-Extended|Bytespider|Amazonbot|Applebot-Extended|meta-externalagent|FacebookBot|PerplexityBot|YouBot|Diffbot|omgili|Timpibot|ImagesiftBot|cohere-ai|cohere-training|AhrefsBot|SemrushBot|MJ12bot|DotBot|Barkrowler|DataForSeoBot|MegaIndex|BLEXBot|SeznamBot|serpstatbot|Screaming Frog|SiteAuditBot|PetalBot|YisouSpider|Qwantify|Grapeshot|ZoominfoBot|Scrapy)/i;
 
 /** 搜索引擎：放行（收录需要），但禁止其访问后台与 API */
 const SEARCH_ENGINES =
@@ -20,10 +23,6 @@ const SEARCH_ENGINES =
 /** 社交平台链接预览：放行（分享卡片依赖它） */
 const SOCIAL_PREVIEW =
   /(Twitterbot|facebookexternalhit|TelegramBot|Discordbot|Slackbot|LinkedInBot|WhatsApp|Pinterestbot|redditbot|Mastodon|Embedly|SkypeUriPreview)/i;
-
-/** 通用脚本 / 命令行客户端：论坛没有公开 API 场景，直接拒绝 */
-const SCRIPT_CLIENTS =
-  /(python-requests|python-urllib|aiohttp|httpx\/|curl\/|Wget\/|Go-http-client|go-http-client|Java\/|okhttp|libwww-perl|HTTPClient|node-fetch|axios\/|undici|Deno\/|scrapy|PhantomJS|HeadlessChrome|puppeteer|playwright|Selenium|masscan|Nmap|sqlmap|Nikto|zgrab|nuclei|ffuf|wfuzz|gobuster|dirbuster|WPScan|Censys|Shodan)/i;
 
 /** 典型漏洞扫描路径：命中即拒，且不触发任何数据库查询 */
 const SCAN_PATHS =
@@ -65,10 +64,10 @@ export function inspectRequest(req: Request, env: Env): GuardDecision {
     return { blocked: false, trustedBot: true };
   }
 
+  // UA 只用于识别「搜索引擎 / 社交预览」并限制其越权访问，不再作为拦截依据
   const ua = (req.headers.get('user-agent') || '').trim();
-  if (!ua) return { blocked: true, reason: 'no-ua' };
 
-  if (SEARCH_ENGINES.test(ua)) {
+  if (ua && SEARCH_ENGINES.test(ua)) {
     // 搜索引擎不得进入后台 / API / 搜索页（防止被当成内容抓取入口）
     if (path.startsWith('/admin') || path.startsWith('/api/') || path.startsWith('/search')) {
       return { blocked: true, reason: 'search-bot-offlimits' };
@@ -76,15 +75,12 @@ export function inspectRequest(req: Request, env: Env): GuardDecision {
     return { blocked: false, trustedBot: true };
   }
 
-  if (SOCIAL_PREVIEW.test(ua)) {
+  if (ua && SOCIAL_PREVIEW.test(ua)) {
     if (path.startsWith('/admin') || path.startsWith('/api/')) {
       return { blocked: true, reason: 'social-bot-offlimits' };
     }
     return { blocked: false, trustedBot: true };
   }
-
-  if (AI_AND_SEO_CRAWLERS.test(ua)) return { blocked: true, reason: 'ai-crawler' };
-  if (SCRIPT_CLIENTS.test(ua)) return { blocked: true, reason: 'script-client' };
 
   return { blocked: false };
 }

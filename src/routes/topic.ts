@@ -27,7 +27,7 @@ import {
 import { isMuted, logAudit } from '../lib/db';
 import { buildSidebar } from '../views/layout';
 import { composePage, editPage, errorPage, topicPage } from '../views/pages';
-import { parseIntParam, permanentRedirectResponse, topicPath } from '../lib/utils';
+import { parseIntParam, permanentRedirectResponse, topicPath, clientIp } from '../lib/utils';
 import { isStaff } from '../lib/auth';
 import {
   canView,
@@ -38,6 +38,7 @@ import {
   stricter,
 } from '../lib/visibility';
 import { needsEmailVerification } from '../lib/emailverify';
+import { verifyTurnstile } from '../lib/turnstile';
 import { MAX_IMAGES_PER_POST, countMarkdownImages, extractMediaKeys } from '../lib/uploads';
 
 const POSTS_PER_PAGE = 15;
@@ -195,13 +196,18 @@ post('/new', async (ctx) => {
     return ctx.html(composePage(ctx, list), 403);
   }
 
+  const categories = await visibleCategories(ctx.env, ctx.user);
+  if (!(await verifyTurnstile(ctx.env, ctx.form?.get('cf-turnstile-response') as string | null, clientIp(ctx.req)))) {
+    ctx.flash = { type: 'error', text: ctx.t('turnstile.failed') };
+    return ctx.html(composePage(ctx, categories), 403);
+  }
+
   const title = String(ctx.form?.get('title') || '').trim();
   const content = String(ctx.form?.get('content') || '').trim();
   const categoryId = Number.parseInt(String(ctx.form?.get('category_id') || ''), 10);
   const rawTags = String(ctx.form?.get('tags') || '');
   const rawVisibility = String(ctx.form?.get('visibility') || '');
 
-  const categories = await visibleCategories(ctx.env, ctx.user);
   const category = categories.find((c) => c.id === categoryId) || categories[0];
   if (!category) return ctx.html(errorPage(ctx, 400, ctx.t('admin.noPermission')), 400);
 
@@ -271,6 +277,10 @@ async function replyHandler(ctx: Ctx): Promise<Response> {
   if (isMuted(ctx.user)) return ctx.redirect(back, 'user.muted', 'error');
   if (needsEmailVerification(ctx.env, ctx.user)) return ctx.redirect(back, 'email.blocked', 'error');
   if (topic.is_locked) return ctx.html(errorPage(ctx, 403, ctx.t('error.topicLocked')), 403);
+
+  if (!(await verifyTurnstile(ctx.env, ctx.form?.get('cf-turnstile-response') as string | null, clientIp(ctx.req)))) {
+    return ctx.redirect(back, 'turnstile.failed', 'error');
+  }
 
   const content = String(ctx.form?.get('content') || '').trim().slice(0, 20000);
   if (content.length < 2) return ctx.redirect(back, 'compose.errorContent', 'error');

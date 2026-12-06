@@ -2,7 +2,7 @@ import type { Env } from '../env';
 import type { Category, Post, Topic, User } from './types';
 import type { TopicRow } from '../types';
 import { excerptOf, slugify } from './utils';
-import { renderMarkdown, extractMentions } from './markdown';
+import { renderMarkdown, extractMentions, RENDERER_VERSION } from './markdown';
 import { categoryVisibilityWhere, visibilityWhere, type VisibilityScope } from './visibility';
 
 export async function first<T>(env: Env, sql: string, ...params: unknown[]): Promise<T | null> {
@@ -338,8 +338,9 @@ export async function createTopic(
 
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO posts (topic_id, author_id, content, content_html, position, created_at) VALUES (?, ?, ?, ?, 1, ?)`,
-    ).bind(topicId, input.authorId, input.content, html, now),
+      `INSERT INTO posts (topic_id, author_id, content, content_html, renderer_version, position, created_at)
+       VALUES (?, ?, ?, ?, ?, 1, ?)`,
+    ).bind(topicId, input.authorId, input.content, html, RENDERER_VERSION, now),
     env.DB.prepare('UPDATE topics SET reply_count = 0 WHERE id = ?').bind(topicId),
     env.DB.prepare('UPDATE users SET topic_count = topic_count + 1, post_count = post_count + 1 WHERE id = ?').bind(input.authorId),
     env.DB.prepare('UPDATE categories SET topic_count = topic_count + 1, post_count = post_count + 1 WHERE id = ?').bind(
@@ -357,10 +358,19 @@ export async function createPost(
   const now = Date.now();
   const html = renderMarkdown(input.content);
   const res = await env.DB.prepare(
-    `INSERT INTO posts (topic_id, author_id, content, content_html, reply_to_post_id, position, created_at)
-     VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM posts WHERE topic_id = ?), ?)`,
+    `INSERT INTO posts (topic_id, author_id, content, content_html, renderer_version, reply_to_post_id, position, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM posts WHERE topic_id = ?), ?)`,
   )
-    .bind(input.topicId, input.authorId, input.content, html, input.replyToPostId ?? null, input.topicId, now)
+    .bind(
+      input.topicId,
+      input.authorId,
+      input.content,
+      html,
+      RENDERER_VERSION,
+      input.replyToPostId ?? null,
+      input.topicId,
+      now,
+    )
     .run();
   const postId = Number(res.meta.last_row_id);
 
@@ -1176,9 +1186,10 @@ export async function sendMessage(
   const html = renderMarkdown(body);
   const preview = excerptOf(body).slice(0, 120);
   const res = await env.DB.prepare(
-    `INSERT INTO messages (conversation_id, sender_id, body, body_html, created_at) VALUES (?, ?, ?, ?, ?)`,
+    `INSERT INTO messages (conversation_id, sender_id, body, body_html, renderer_version, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
   )
-    .bind(conversationId, senderId, body, html, now)
+    .bind(conversationId, senderId, body, html, RENDERER_VERSION, now)
     .run();
   const messageId = Number(res.meta.last_row_id);
   await env.DB.batch([
@@ -1293,12 +1304,9 @@ export async function editPost(
 
   const isOp = post.position === 1;
   const stmts = [
-    env.DB.prepare('UPDATE posts SET content = ?, content_html = ?, edited_at = ? WHERE id = ?').bind(
-      input.content,
-      html,
-      now,
-      input.postId,
-    ),
+    env.DB.prepare(
+      'UPDATE posts SET content = ?, content_html = ?, renderer_version = ?, edited_at = ? WHERE id = ?',
+    ).bind(input.content, html, RENDERER_VERSION, now, input.postId),
   ];
 
   if (isOp && input.title) {

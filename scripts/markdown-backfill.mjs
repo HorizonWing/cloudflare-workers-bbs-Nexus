@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * 回填 Markdown 表格：把 content 里已有 GFM 表格、但 content_html 还是旧版
- * 渲染结果的 posts / messages 重新渲染并写回。
+ * Markdown 渲染结果「预热」（可选）。
  *
- * 背景：content_html 在写入时固化，所以渲染器升级（表格支持）不会影响历史记录。
- * 只处理「含表格语法」且「content_html 里没有 <table」的行，其他记录一律不动，
- * 避免顺手改掉老帖子的手工排版。
+ * 自从 content_html / body_html 改成读时自愈缓存（见 src/lib/render-cache.ts），
+ * 渲染器升级不再需要回填脚本：bump RENDERER_VERSION 后，每条记录在第一次被读到时会
+ * 自动重渲染并回写。这个脚本只是一个**可选的预热**——提前把存量行刷成当前版本，
+ * 让首访不必多付一次渲染。
+ *
+ * 命中条件：renderer_version != RENDERER_VERSION（或渲染结果与库里的不一致）。
  *
  * 用法：
  *   node scripts/markdown-backfill.mjs --local --dry-run   # 只看将更新哪些行
@@ -15,11 +17,11 @@
 
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 // npx 在 Windows 上是 .cmd，必须走 shell；macOS/Linux 直接 exec 即可（避免 Node 的 shell 参数弃用告警）
 const SHELL = process.platform === 'win32';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 const argv = process.argv.slice(2);
 const remote = argv.includes('--remote');
@@ -67,50 +69,46 @@ function d1File(file) {
 
 const sqlString = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
-/**
- * 含需要回填的块语法（表格 / ```chart 图表）。
- * 最终仍以渲染结果是否变化为准；这里只负责粗筛，避免全表重渲染。
- */
-function hasTableSyntax(text) {
-  if (!text) return false;
-  const lines = String(text).split(/\r?\n/).map((l) => l.replace(/\s+$/, ''));
-  const sepLine = (l) => /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/.test(l) && l.includes('-');
-  for (let i = 0; i < lines.length - 1; i++) {
-    if (!lines[i].includes('|')) continue;
-    if (sepLine(lines[i + 1])) return true;
-  }
-  return false;
-}
-
-/** 含 ```chart 代码块（历史 content_html 里没有 md-chart 占位） */
-function hasChartSyntax(text) {
-  return !!text && /```[ \t]*chart[ \t]*\r?\n/.test(String(text));
-}
-
 async function main() {
-  const { renderMarkdown } = await loadRenderer();
+  const { renderMarkdown, RENDERER_VERSION } = await loadRenderer();
   const statements = [];
 
   for (const t of TARGETS) {
-    const rows = d1(`SELECT ${t.label} AS id, ${t.text} AS text, ${t.html} AS html FROM ${t.table} WHERE is_deleted = 0`);
+    // renderer_version 是 0007 迁移加的列；旧库没有该列时整体查询会失败，
+    // 这里退化成「只比对渲染结果」的旧行为。
+    let rows;
+    let hasVersion = true;
+    try {
+      rows = d1(
+        `SELECT ${t.label} AS id, ${t.text} AS text, ${t.html} AS html, renderer_version AS ver FROM ${t.table} WHERE is_deleted = 0`,
+      );
+    } catch {
+      hasVersion = false;
+      rows = d1(`SELECT ${t.label} AS id, ${t.text} AS text, ${t.html} AS html FROM ${t.table} WHERE is_deleted = 0`);
+    }
+
     let hit = 0;
     let changed = 0;
     for (const row of rows) {
-      const html = String(row.html);
-      const wantsTable = hasTableSyntax(row.text) && !html.includes('<table');
-      const wantsChart = hasChartSyntax(row.text) && !html.includes('md-chart');
-      if (!wantsTable && !wantsChart) continue;
+      const stale = hasVersion ? String(row.ver || '') !== RENDERER_VERSION : true;
+      if (!stale) continue;
       hit++;
-      const next = renderMarkdown(row.text);
-      if (next === row.html) continue;
-      changed++;
-      if (dryRun) {
-        console.log(`  ${t.table} #${row.id}: ${String(row.html).length} → ${next.length} 字节`);
+      const next = renderMarkdown(String(row.text || ''));
+      // 版本过期但渲染结果一致时，只补版本号，内容不动
+      if (next === row.html && hasVersion) {
+        statements.push(`UPDATE ${t.table} SET renderer_version = ${sqlString(RENDERER_VERSION)} WHERE ${t.label} = ${Number(row.id)};`);
         continue;
       }
-      statements.push(`UPDATE ${t.table} SET ${t.html} = ${sqlString(next)} WHERE ${t.label} = ${Number(row.id)};`);
+      changed++;
+      if (dryRun) {
+        console.log(`  ${t.table} #${row.id}: ${String(row.html || '').length} → ${next.length} 字节`);
+        continue;
+      }
+      statements.push(
+        `UPDATE ${t.table} SET ${t.html} = ${sqlString(next)}, renderer_version = ${sqlString(RENDERER_VERSION)} WHERE ${t.label} = ${Number(row.id)};`,
+      );
     }
-    console.log(`${t.table}: 扫描 ${rows.length} 行，命中 ${hit} 行（表格/图表），需更新 ${changed} 行`);
+    console.log(`${t.table}: 扫描 ${rows.length} 行，版本过期 ${hit} 行，渲染变化 ${changed} 行`);
   }
 
   if (dryRun) {

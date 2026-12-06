@@ -4,6 +4,7 @@ import { escapeHtml as e } from '../lib/utils';
 import { formatRelative } from '../lib/i18n';
 import { avatar, csrfField, emptyState, icon, pagination } from './ui';
 import { layout } from './layout';
+import { renderCached, refreshMessageHtml } from '../lib/render-cache';
 
 /** 会话列表页 */
 export function messagesPage(ctx: Ctx, conversations: ConversationRow[]): string {
@@ -64,7 +65,9 @@ export function conversationPage(
             <a href="/u/${e(m.sender_username)}">${e(m.sender_name)}</a>
             <time>${e(formatRelative(m.created_at, ctx.locale, ctx.t))}</time>
           </div>
-          <div class="dm-bubble-body">${m.body_html}</div>
+          <div class="dm-bubble-body">${renderCached(m.body, m.body_html, m.renderer_version, (html) =>
+            refreshMessageHtml(ctx.env, ctx.exec, m.id, html),
+          )}</div>
         </div>
       </div>`;
     })

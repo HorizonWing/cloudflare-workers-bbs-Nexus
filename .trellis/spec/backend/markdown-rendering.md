@@ -6,33 +6,40 @@
 
 ## 1. 唯一渲染入口
 
-`src/lib/markdown.ts` 的 `renderMarkdown(input)` 是唯一的 Markdown → HTML 实现（零依赖）。
+`src/lib/markdown.ts` 的 `renderMarkdown(input)` 是唯一的 Markdown → HTML 实现。
 
-- 策略：先整体 `escapeHtml`，再生成标签；只允许 `http(s)` 与站内 `/` 链接。
-- 支持的块：标题（自动从 h2 起、不跳级）、段落、引用、有序/无序列表、代码块、分割线、**表格**。
+- 内核：**marked**（`gfm: true`、`breaks: true`）+ **sanitize-html** 输出过滤。
+- 支持的块：标题、段落、引用、有序/无序列表、代码块、分割线、表格（GFM）、` ```chart `。
 - 支持的行内语法：粗体、斜体、删除线、行内代码、图片、链接、自动链接、@提及。
+- 标题层级：渲染时已整体 +1（正文从 h2 起），`normalizeHeadingLevels()` 再兜底「不跳级」。
+- 正文里的原始 HTML（`<script>`、`<div>`…）一律按字面文本展示，不透传。
 
-**禁止**：直接拼接未转义的原始文本进 HTML；引入第三方 Markdown 库。
+**禁止**：
+- 直接拼接未转义的原始文本进 HTML。
+- 在 `renderMarkdown` 之外另写 Markdown 解析。
+- 跳过 `sanitize-html` 直接把 marked 输出插进页面（marked 官方声明不做 XSS 过滤，
+  DOMPurify 需要 DOM，Workers 上不可用）。
+- 新增标签/属性时忘了同步 `SANITIZE_OPTIONS` 白名单 —— sanitize-html 默认丢弃不在白名单里的标签。
 
-## 2. content_html 是写入时固化的
+## 2. content_html 是「读时自愈缓存」
 
-写入路径（`src/lib/db.ts`）在插入/更新时就调用 `renderMarkdown` 并把结果存进 `posts.content_html` / `messages.body_html`：
+写入路径（`src/lib/db.ts`）仍会在插入/更新时调用 `renderMarkdown` 并存储结果，**同时写入 `renderer_version = RENDERER_VERSION`**：
 
 | 函数 | 列 |
 |---|---|
-| `createTopic` / `createPost` / `editPost` | `posts.content_html` |
-| `sendMessage` | `messages.body_html` |
+| `createTopic` / `createPost` / `editPost` | `posts.content_html` + `posts.renderer_version` |
+| `sendMessage` | `messages.body_html` + `messages.renderer_version` |
 
-**因此：修改渲染器语法只影响之后的新内容。**
+读路径走 `src/lib/render-cache.ts` 的 `renderCached()`：
 
-**约定**：任何改变 `renderMarkdown` 输出的改动，必须同步执行
+1. `renderer_version === RENDERER_VERSION` 且已有 HTML → 直接用；
+2. 版本不一致 → `renderMarkdown(content)` 现算，并 `ctx.exec.waitUntil(UPDATE …)` 回写；
+3. 现算抛错 → 回退旧 HTML 并 `console.warn`，**绝不出空白**。
 
-```bash
-npm run md:backfill -- --dry-run     # 先看命中行
-npm run md:backfill -- --remote      # 再实跑
-```
+**因此：修改渲染器的唯一动作是 bump `RENDERER_VERSION` 并部署，不需要批量迁移。**
+（并发首访会重复写同样内容，幂等无害。）
 
-脚本 `scripts/markdown-backfill.mjs` 只处理「content 含目标语法、content_html 还没有对应标签」的行，幂等；重复执行应为 0 行。
+`scripts/markdown-backfill.mjs` 已降级为**可选预热**：按 `renderer_version != current` 扫描，提前刷好存量行，让首访少付一次渲染。
 
 注意：生产 `posts.content` 存在 **CRLF** 换行（编辑器粘贴），逐行判断必须先 `split(/\r?\n/)`。
 
@@ -57,8 +64,8 @@ Markdown 语法进入摘要层会变成噪声（`| 步骤 |`、`--- | ---`）。
 </table></div>
 ```
 
-- 表头行必须同时满足：不含列表/引用/标题前缀、含 `|`、下一行是分隔行、列数一致。少一个条件就会把 `- a | b` 或 `标题\n---` 误判成表格。
-- 单元格数量按表头对齐（多截断、少补空）。
+- 由 marked 的 GFM 表格实现负责识别；当前不再有手写判定逻辑。
+- 对齐用 `style="text-align:…"`（sanitize 白名单只允许这三个值）。
 - 样式全走主题变量（`--border`、`--surface-2`、`--surface-3`），窄屏靠 `.table-wrap` 横向滚动；`min-width: 320px` 保证手机上不会被压扁。
 
 ## 5. 详情正文不设底色

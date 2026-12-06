@@ -6,6 +6,7 @@ import { avatar, icon } from './ui';
 import { stats as fetchStats, topMembers } from '../lib/db';
 import { mailConfigured } from '../lib/mail';
 import { verificationRequired } from '../lib/emailverify';
+import { turnstileScript } from '../lib/turnstile';
 
 export interface LayoutOptions {
   title?: string;
@@ -18,6 +19,8 @@ export interface LayoutOptions {
   wide?: boolean;
   /** 页面自己的订阅源（板块 / 标签页），不填则只声明全站 feed */
   feed?: { rss: string; atom: string; title: string };
+  /** 页面里有写路径表单（登录 / 注册 / 发帖 / 回复）时加载 Turnstile 脚本 */
+  turnstile?: boolean;
   /** 文章类页面（主题页）：og:type 用 article，并带上发布时间 / 作者 / 首图 */
   article?: {
     url: string;
@@ -248,6 +251,7 @@ ${header(ctx, opts.active)}
   ${opts.sidebar ? `<aside class="sidebar">${opts.sidebar}</aside>` : ''}
 </div>
 ${footer(ctx)}
+${opts.turnstile ? turnstileScript(ctx) : ''}
 <script src="/app.js" defer></script>
 </body>
 </html>`;
