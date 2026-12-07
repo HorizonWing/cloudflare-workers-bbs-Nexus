@@ -2576,10 +2576,12 @@ html.lightbox-open body {
   margin: 0 0 16px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  /* 滑到表格尽头别把手势传给页面（浏览器后退 / 侧栏抽屉） */
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
 }
 .md .md-table {
   width: 100%;
-  min-width: 320px;
   border-collapse: collapse;
   font-size: 14px;
   line-height: 1.6;
@@ -2589,12 +2591,19 @@ html.lightbox-open body {
 }
 .md .md-table th,
 .md .md-table td {
+  /* 中文默认可以在任意两字之间折行，列的最小宽度会被压到 1 个字，
+     整张表于是贴满屏宽、每行一两个字。给每列一个约 7 个汉字的底线，
+     装不下就让 .table-wrap 横向滚动，而不是继续挤窄列 */
+  min-width: 9em;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   border-right: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
-  word-break: break-word;
+  /* .md 上的 overflow-wrap: anywhere 会继承进单元格，拉低 min-content 宽度，
+     并让英文在正常列宽里也断词；单元格里改用 break-word */
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .md .md-table th:last-child,
 .md .md-table td:last-child {
@@ -2614,6 +2623,34 @@ html.lightbox-open body {
 }
 .md .md-table code {
   white-space: nowrap;
+}
+
+/* 横向滚动的边缘渐隐：表格比屏宽时只给「还有内容的那一侧」压暗，
+   mask 画在滚动容器（scrollport）上，所以不随内容滚动。
+   状态类由 app.js 按 scrollWidth / scrollLeft 维护 */
+.md .table-wrap.is-scrollable:not(.at-start):not(.at-end) {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent 100%
+  );
+}
+.md .table-wrap.is-scrollable.at-start:not(.at-end) {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+}
+.md .table-wrap.is-scrollable.at-end:not(.at-start) {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22px);
+  mask-image: linear-gradient(to right, transparent 0, #000 22px);
 }
 
 /* 图表：服务端只出占位，SVG 由 app.js 绘制；颜色全走主题变量 */
@@ -4411,6 +4448,15 @@ html.lightbox-open body {
   .article-body .md {
     font-size: 15.5px;
     line-height: 1.78;
+  }
+  /* 手机屏更窄，表格留白收紧一档；列宽底线不跟着缩，宁可多滑一点，
+     也不要把中文挤成每行四五个字 */
+  .md .md-table th,
+  .md .md-table td {
+    padding: 7px 10px;
+  }
+  .md .md-table {
+    font-size: 13.5px;
   }
   .comment {
     grid-template-columns: 32px minmax(0, 1fr);

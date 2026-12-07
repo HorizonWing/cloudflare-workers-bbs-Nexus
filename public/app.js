@@ -1164,6 +1164,8 @@
           box.innerHTML = data.html || '<p class="muted">—</p>';
           if (typeof scheduleCharts === 'function') scheduleCharts();
           box.removeAttribute('hidden');
+          // 预览框从 hidden 变可见后才有真实宽度，表格的滚动状态要重新算一次
+          if (typeof scheduleTables === 'function') scheduleTables();
           area.setAttribute('hidden', '');
         })
         .catch(function () {});
@@ -1646,6 +1648,65 @@
     var previewMO = new MutationObserver(scheduleCharts);
     document.querySelectorAll('.preview-box').forEach(function (box) {
       previewMO.observe(box, { childList: true });
+    });
+  }
+
+  /* ---------------------------------------------------------------- 表格横向滚动提示 */
+
+  // 表格比容器宽时，只在「还有内容的那一侧」显示渐隐（样式在 app.css 的 .table-wrap.is-scrollable）
+  // is-scrollable: 溢出可滑；at-start / at-end: 已经滑到两端，对应那一侧不再压暗
+  function syncTables() {
+    document.querySelectorAll('.md .table-wrap').forEach(function (wrap) {
+      var max = wrap.scrollWidth - wrap.clientWidth;
+      var scrollable = max > 1;
+      wrap.classList.toggle('is-scrollable', scrollable);
+      if (!scrollable) {
+        wrap.classList.remove('at-start', 'at-end');
+        return;
+      }
+      wrap.classList.toggle('at-start', wrap.scrollLeft <= 1);
+      wrap.classList.toggle('at-end', wrap.scrollLeft >= max - 1);
+    });
+  }
+
+  var tableTimer = 0;
+  function scheduleTables() {
+    if (tableTimer) return;
+    tableTimer = window.setTimeout(function () {
+      tableTimer = 0;
+      syncTables();
+    }, 80);
+  }
+
+  syncTables();
+  window.addEventListener('resize', scheduleTables);
+  // scroll 事件不冒泡，用捕获阶段统一收；滑表格本身只需要改两个类，开销极小
+  document.addEventListener(
+    'scroll',
+    function (e) {
+      var t = e.target;
+      if (t && t.classList && t.classList.contains('table-wrap')) syncTables();
+    },
+    { capture: true, passive: true }
+  );
+  if (typeof ResizeObserver === 'function') {
+    var tableRO = new ResizeObserver(scheduleTables);
+    document.querySelectorAll('.md .table-wrap').forEach(function (el) {
+      tableRO.observe(el);
+    });
+  }
+  // 实时预览会把 .preview-box 的 innerHTML 整体替换，里面的表格要重新登记
+  if (typeof MutationObserver === 'function') {
+    var tableMO = new MutationObserver(function () {
+      if (typeof tableRO !== 'undefined') {
+        document.querySelectorAll('.md .table-wrap').forEach(function (el) {
+          tableRO.observe(el);
+        });
+      }
+      scheduleTables();
+    });
+    document.querySelectorAll('.preview-box').forEach(function (box) {
+      tableMO.observe(box, { childList: true });
     });
   }
 })();
