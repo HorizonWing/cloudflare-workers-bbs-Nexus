@@ -5,6 +5,7 @@ import {
   hasUsers,
   isFollowingCategory,
   listTopics,
+  popularTags,
   stats as fetchStats,
   visibleCategories,
 } from '../lib/db';
@@ -22,12 +23,13 @@ get('/', async (ctx) => {
   const page = parseIntParam(ctx.query.get('page'), 1);
 
   const categories = await visibleCategories(ctx.env, ctx.user);
-  const [feed, siteStats, trending] = await Promise.all([
+  const [feed, siteStats, trending, tags] = await Promise.all([
     listTopics(ctx.env, { sort, page, perPage: 20, viewer: ctx.user }),
     fetchStats(ctx.env),
     getTrendingTopics(ctx.env, 5, ctx.user),
+    popularTags(ctx.env, 12, ctx.user),
   ]);
-  const sidebar = await buildSidebar(ctx, categories, trending, siteStats);
+  const sidebar = await buildSidebar(ctx, categories, trending, siteStats, tags);
 
   const html = homePage(ctx, {
     categories,

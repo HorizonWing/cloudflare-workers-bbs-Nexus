@@ -9,3 +9,4 @@ dist/
 # 本地工作笔记（不公开）
 .workbuddy/
 .alma-snapshots
+.gitnexus

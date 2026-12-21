@@ -63,7 +63,6 @@ export function header(ctx: Ctx, activeKey?: string): string {
       ${navItem('/', ctx.t('nav.home'), 'home')}
       ${navItem('/?sort=hot', ctx.t('nav.hot'), 'hot')}
       ${navItem('/categories', ctx.t('nav.categories'), 'categories')}
-      ${navItem('/tags', ctx.t('tags.title'), 'tags')}
     </nav>
     <form class="header-search" action="/search" method="get" role="search">
       ${icon('search', 16)}
@@ -123,7 +122,6 @@ export function header(ctx: Ctx, activeKey?: string): string {
     <a class="mobile-link" href="/">${icon('home', 17)}${e(ctx.t('nav.home'))}</a>
     <a class="mobile-link" href="/?sort=hot">${icon('fire', 17)}${e(ctx.t('nav.hot'))}</a>
     <a class="mobile-link" href="/categories">${icon('listIcon', 17)}${e(ctx.t('nav.categories'))}</a>
-    <a class="mobile-link" href="/tags">${icon('tag', 17)}${e(ctx.t('tags.title'))}</a>
     <a class="mobile-link" href="/new">${icon('plus', 17)}${e(ctx.t('nav.newTopic'))}</a>
     ${u ? `<a class="mobile-link" href="/drafts">${icon('file', 17)}${e(ctx.t('user.drafts'))}</a>` : ''}
     ${u ? `<a class="mobile-link" href="/notifications">${icon('bell', 17)}${e(ctx.t('nav.notifications'))}</a>
@@ -269,15 +267,27 @@ ${opts.turnstile ? turnstileScript(ctx) : ''}
 
 /* ------------------------------------------------------------------ 侧边栏 */
 
+// 侧栏模块开关：false = 该模块不参与渲染（HTML 中完全不出现，非 display:none）。
+// 代码保留在此，未来要重新启用把对应项改为 true 即可。
+const SIDEBAR_FEATURES = {
+  siteOverview: false, // 「站点概览」栏
+  activeMembers: false, // 「活跃成员」栏
+} as const;
+
 export async function buildSidebar(
   ctx: Ctx,
   categories: Category[],
   trending: TopicRow[] = [],
   siteStatsIn?: { topics: number; posts: number; users: number; online: number },
+  tags: { name: string; count: number }[] = [],
 ): Promise<string> {
   const [fetched, members] = await Promise.all([
-    siteStatsIn ? Promise.resolve(null) : fetchStats(ctx.env, ctx.user),
-    topMembers(ctx.env, 6),
+    SIDEBAR_FEATURES.siteOverview
+      ? siteStatsIn
+        ? Promise.resolve(null)
+        : fetchStats(ctx.env, ctx.user)
+      : Promise.resolve(null),
+    SIDEBAR_FEATURES.activeMembers ? topMembers(ctx.env, 6) : Promise.resolve([] as Awaited<ReturnType<typeof topMembers>>),
   ]);
   const siteStats = siteStatsIn || (fetched as { topics: number; posts: number; users: number; online: number });
   const activeSlug = ctx.params.slug;
@@ -302,11 +312,39 @@ export async function buildSidebar(
     )
     .join('');
 
-  return `<section class="side-card">
+  const sections: string[] = [];
+
+  // 1) 热门讨论（首页右侧布局调整：热门置顶）
+  if (trendList) {
+    sections.push(`<section class="side-card">
+      <div class="side-head"><span>${icon('fire', 15)}${e(ctx.t('home.trending'))}</span></div>
+      <div class="trend-list">${trendList}</div>
+    </section>`);
+  }
+
+  // 2) 板块导航
+  sections.push(`<section class="side-card">
       <div class="side-head"><span>${icon('listIcon', 15)}${e(ctx.t('home.categories'))}</span><a href="/categories">${e(ctx.t('action.viewAll'))}</a></div>
       <nav class="cat-nav">${catList}</nav>
-    </section>
-    <section class="side-card">
+    </section>`);
+
+  // 3) 标签（首页右侧）：热门标签 chip 云，入口从顶部导航移到这里；调用方传 tags 才渲染
+  const tagList = tags
+    .slice(0, 12)
+    .map(
+      (t) => `<a class="side-tag" href="/tags/${encodeURIComponent(t.name)}">${e(t.name)}<span>${t.count}</span></a>`,
+    )
+    .join('');
+  if (tagList) {
+    sections.push(`<section class="side-card">
+      <div class="side-head"><span>${icon('tag', 15)}${e(ctx.t('tags.title'))}</span><a href="/tags">${e(ctx.t('tags.all'))}</a></div>
+      <div class="side-tags">${tagList}</div>
+    </section>`);
+  }
+
+  // 4) 站点概览（已隐藏：不渲染）
+  if (SIDEBAR_FEATURES.siteOverview) {
+    sections.push(`<section class="side-card">
       <div class="side-head"><span>${icon('users', 15)}${e(ctx.t('admin.overview'))}</span></div>
       <div class="mini-stats">
         <div><strong>${siteStats.topics}</strong><span>${e(ctx.t('home.stats.topics'))}</span></div>
@@ -314,33 +352,28 @@ export async function buildSidebar(
         <div><strong>${siteStats.users}</strong><span>${e(ctx.t('home.stats.members'))}</span></div>
         <div><strong>${siteStats.online}</strong><span>${e(ctx.t('home.stats.online'))}</span></div>
       </div>
-    </section>
-    ${
-      trendList
-        ? `<section class="side-card">
-             <div class="side-head"><span>${icon('fire', 15)}${e(ctx.t('home.trending'))}</span></div>
-             <div class="trend-list">${trendList}</div>
-           </section>`
-        : ''
-    }
-    ${
-      members.length
-        ? `<section class="side-card">
-             <div class="side-head"><span>${icon('users', 15)}${e(ctx.t('home.members'))}</span></div>
-             <div class="member-list">
-               ${members
-                 .map(
-                   (m) => `<a class="member-item" href="/u/${e(m.username)}" title="${e(m.display_name)}">
-                     ${avatar({ name: m.display_name, username: m.username, url: m.avatar_url, size: 30 })}
-                     <span class="member-name">${e(m.display_name)}</span>
-                   </a>`,
-                 )
-                 .join('')}
-             </div>
-           </section>`
-        : ''
-    }
-    <section class="side-card side-cta">
+    </section>`);
+  }
+
+  // 5) 活跃成员（已隐藏：不渲染）
+  if (SIDEBAR_FEATURES.activeMembers && members.length) {
+    sections.push(`<section class="side-card">
+      <div class="side-head"><span>${icon('users', 15)}${e(ctx.t('home.members'))}</span></div>
+      <div class="member-list">
+        ${members
+          .map(
+            (m) => `<a class="member-item" href="/u/${e(m.username)}" title="${e(m.display_name)}">
+              ${avatar({ name: m.display_name, username: m.username, url: m.avatar_url, size: 30 })}
+              <span class="member-name">${e(m.display_name)}</span>
+            </a>`,
+          )
+          .join('')}
+      </div>
+    </section>`);
+  }
+
+  // 6) 加入社区 CTA
+  sections.push(`<section class="side-card side-cta">
       <h2>${e(ctx.t('home.join'))}</h2>
       <p>${e(ctx.t('home.joinDesc'))}</p>
       ${
@@ -348,5 +381,7 @@ export async function buildSidebar(
           ? `<a class="btn btn-primary btn-block" href="/new">${icon('plus', 16)}${e(ctx.t('nav.newTopic'))}</a>`
           : `<a class="btn btn-primary btn-block" href="/register">${e(ctx.t('auth.submitRegister'))}</a>`
       }
-    </section>`;
+    </section>`);
+
+  return sections.join('\n');
 }
