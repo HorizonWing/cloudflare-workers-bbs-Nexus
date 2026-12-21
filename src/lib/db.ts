@@ -50,10 +50,24 @@ export async function getCategories(env: Env): Promise<Category[]> {
  * admin_only 的旧数据已迁成 visibility = 'admin'，这里只看 visibility。
  */
 export async function visibleCategories(env: Env, viewer: User | null): Promise<Category[]> {
-  const vis = categoryVisibilityWhere(viewer, 'categories');
+  const vis = categoryVisibilityWhere(viewer, 'c');
+  // 审计修复：topic_count / post_count 原为反范式冗余列，会与列表实际可见条目脱节
+  //（「板块头部 1 主题、列表空空如也」「板块合计 6 主题 vs 站点概览 3 主题」）。
+  // 改为按查看者可见性实时统计；口径与 listTopics 一致（scope=list：只看板块档位）。
+  const tVis = visibilityWhere(viewer, 'list', { topic: 't', category: 'cv' });
+  const tVisClause = tVis.sql ? ` AND ${tVis.sql}` : '';
   return all<Category>(
     env,
-    `SELECT * FROM categories${vis.sql ? ` WHERE ${vis.sql}` : ''} ORDER BY position ASC, id ASC`,
+    `SELECT c.*,
+      (SELECT COUNT(*) FROM topics t JOIN categories cv ON cv.id = t.category_id
+        WHERE t.category_id = c.id AND t.is_deleted = 0${tVisClause}) AS topic_count,
+      (SELECT COUNT(*) FROM posts p
+        WHERE p.is_deleted = 0 AND p.topic_id IN (
+          SELECT t.id FROM topics t JOIN categories cv ON cv.id = t.category_id
+          WHERE t.category_id = c.id AND t.is_deleted = 0${tVisClause})) AS post_count
+    FROM categories c${vis.sql ? ` WHERE ${vis.sql}` : ''} ORDER BY position ASC, id ASC`,
+    ...tVis.params,
+    ...tVis.params,
     ...vis.params,
   );
 }
@@ -795,7 +809,7 @@ export async function topMembers(env: Env, limit = 8): Promise<User[]> {
   );
 }
 
-export async function stats(env: Env): Promise<{
+export async function stats(env: Env, viewer: User | null = null): Promise<{
   users: number;
   topics: number;
   posts: number;
@@ -803,15 +817,23 @@ export async function stats(env: Env): Promise<{
   online: number;
   newUsers: number;
 }> {
+  // 审计修复：站点概览（topics/posts）按查看者可见性统计——匿名口径下受限板块里的
+  // 帖子与回复不再计入，消除「概览 3 回复、公开帖全部 0 回复」的矛盾；admin 后台传 ctx.user 为全量口径。
+  const vis = visibilityWhere(viewer, 'list', { topic: 't', category: 'c' });
+  const visClause = vis.sql ? ` AND ${vis.sql}` : '';
   const row = await first<any>(
     env,
     `SELECT
        (SELECT COUNT(*) FROM users) AS users,
-       (SELECT COUNT(*) FROM topics WHERE is_deleted = 0) AS topics,
-       (SELECT COUNT(*) FROM posts WHERE is_deleted = 0) AS posts,
+       (SELECT COUNT(*) FROM topics t JOIN categories c ON c.id = t.category_id
+         WHERE t.is_deleted = 0${visClause}) AS topics,
+       (SELECT COUNT(*) FROM posts p JOIN topics t ON t.id = p.topic_id JOIN categories c ON c.id = t.category_id
+         WHERE p.is_deleted = 0 AND t.is_deleted = 0${visClause}) AS posts,
        (SELECT COUNT(*) FROM likes) AS likes,
        (SELECT COUNT(*) FROM users WHERE last_seen_at > ?) AS online,
        (SELECT COUNT(*) FROM users WHERE created_at > ?) AS newUsers`,
+    ...vis.params,
+    ...vis.params,
     Date.now() - 5 * 60 * 1000,
     Date.now() - 7 * 86400000,
   );

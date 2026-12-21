@@ -4,6 +4,8 @@
 
 一个可以直接跑在 **Cloudflare Workers + D1** 上的轻量社区论坛。SSR 渲染、零运行时依赖、内置多语言与多平台 OAuth 登录。
 
+> 线上实例：[linzhou.dev](https://linzhou.dev) —— 林舟.dev，面向独立开发者出海 SEO 的中文社区。
+
 ```bash
 npm install
 npx wrangler d1 create cf-bbs          # 把返回的 database_id 填进 wrangler.toml

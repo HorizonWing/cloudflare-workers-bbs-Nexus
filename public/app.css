@@ -5236,3 +5236,48 @@ html.lightbox-open body {
 .reaction-picker[hidden] {
   display: none !important;
 }
+
+/* 审计修复：首页 H1（视觉隐藏，供搜索引擎与无障碍树识别页面主旨） */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 审计修复：图表静态数据表格（JS 绘图成功后由 app.js 隐藏，爬虫 / 无 JS 可读） */
+.md-chart-data {
+  margin-top: 10px;
+  overflow-x: auto;
+  font-size: 12.5px;
+}
+.md-chart-data table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.md-chart-data th,
+.md-chart-data td {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.2));
+  text-align: left;
+  white-space: nowrap;
+}
+.md-chart-data th {
+  color: var(--text-3, #888);
+  font-weight: 500;
+}
+
+/* 审计 Round 3：正文配图响应式 + 避免 CLS（配合 markdown 输出的 width/height） */
+.md img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.18));
+  display: block;
+  margin: 14px 0;
+}

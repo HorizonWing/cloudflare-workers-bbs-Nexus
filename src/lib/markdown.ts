@@ -17,7 +17,7 @@ import { escapeHtml } from './utils';
  *   因此「改渲染器」= 改常量 + 部署，不需要批量迁移脚本。
  */
 
-export const RENDERER_VERSION = 'v-marked-1';
+export const RENDERER_VERSION = 'v-marked-2';
 
 /** 正文长度上限（与旧实现保持一致） */
 const MAX_INPUT = 60000;
@@ -92,9 +92,32 @@ function renderChartBlock(lang: string, code: string): string | null {
     `<figure class="md-chart" data-chart="${escapeHtml(json)}">` +
     (spec.title ? `<figcaption class="md-chart-title">${escapeHtml(spec.title)}</figcaption>` : '') +
     `<div class="md-chart-canvas" role="img" aria-label="${escapeHtml(label)}"></div>` +
-    `<noscript><pre class="code-block" data-lang="chart"><code>${escapeHtml(json)}</code></pre></noscript>` +
+    chartDataTable(spec) +
     `</figure>`
   );
+}
+
+/**
+ * 审计修复：图表数据的静态 HTML 表格（原 noscript 只回退 JSON 原文，数值不可读）。
+ * 爬虫与无 JS 用户直接读到真实数值；浏览器端 JS 绘图成功后由 app.js 隐藏，避免重复展示。
+ */
+function chartDataTable(spec: ChartSpec): string {
+  const head =
+    `<thead><tr><th scope="col">${escapeHtml(spec.title || 'x')}</th>` +
+    spec.series.map((s) => `<th scope="col">${escapeHtml(s.name || 'series')}</th>`).join('') +
+    '</tr></thead>';
+  const rows = spec.x
+    .map((x, i) => {
+      const cells = spec.series
+        .map((s) => {
+          const v = s.data[i];
+          return `<td>${v === null || v === undefined ? '' : escapeHtml(String(v))}</td>`;
+        })
+        .join('');
+      return `<tr><th scope="row">${escapeHtml(x)}</th>${cells}</tr>`;
+    })
+    .join('');
+  return `<div class="md-chart-data"><table>${head}<tbody>${rows}</tbody></table></div>`;
 }
 
 /* ------------------------------------------------------------------ 链接 */
@@ -170,8 +193,16 @@ marked.use({
     image({ href, title, text }) {
       const safe = safeUrl(href);
       if (!safe) return escapeHtml(text || '');
-      const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
-      return `<img src="${escapeHtml(safe)}" alt="${escapeHtml(text || '')}"${titleAttr} loading="lazy" decoding="async" />`;
+      // 可选尺寸语法：![alt](/img/x.png "=1200x630") —— 输出 width/height 供浏览器预留比例，避免 CLS
+      let dims = '';
+      let cleanTitle = title || '';
+      const m = cleanTitle.match(/^=(\d{2,5})x(\d{2,5})$/);
+      if (m) {
+        dims = ` width="${m[1]}" height="${m[2]}"`;
+        cleanTitle = '';
+      }
+      const titleAttr = cleanTitle ? ` title="${escapeHtml(cleanTitle)}"` : '';
+      return `<img src="${escapeHtml(safe)}" alt="${escapeHtml(text || '')}"${titleAttr}${dims} loading="lazy" decoding="async" />`;
     },
 
     text(token) {
@@ -214,7 +245,7 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   ],
   allowedAttributes: {
     a: ['href', 'title', 'target', 'rel', 'class'],
-    img: ['src', 'alt', 'title', 'loading', 'decoding'],
+    img: ['src', 'alt', 'title', 'loading', 'decoding', 'width', 'height'],
     code: ['class'],
     pre: ['class', 'data-lang'],
     table: ['class'],

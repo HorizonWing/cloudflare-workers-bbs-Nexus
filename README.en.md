@@ -4,6 +4,8 @@
 
 A lightweight community forum that runs directly on **Cloudflare Workers + D1**. Server-side rendered, zero runtime dependencies, with built-in i18n and multi-provider OAuth login.
 
+> Live instance: [linzhou.dev](https://linzhou.dev) — a Chinese community for indie developers doing go-global SEO.
+
 ```bash
 npm install
 npx wrangler d1 create cf-bbs          # put the returned database_id into wrangler.toml

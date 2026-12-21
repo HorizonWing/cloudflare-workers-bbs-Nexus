@@ -9,6 +9,12 @@ workers_dev = true
 pattern = "linzhou.dev"
 custom_domain = true
 
+# www 归一到 apex（审计 S5）：DNS 与证书由 custom_domain 自动创建，
+# 入口代码将 www 301 到 https://linzhou.dev（保留路径与查询串）
+[[routes]]
+pattern = "www.linzhou.dev"
+custom_domain = true
+
 # 静态资源（CSS/JS/图标）由 Workers Assets 直接返回，不消耗 Worker 调用
 [assets]
 directory = "./public"
@@ -27,7 +33,9 @@ bucket_name = "cf-bbs-uploads"
 
 [vars]
 SITE_NAME = "Nexus"
-SITE_TAGLINE = "轻量 · 开放 · 属于你的社区"
+SITE_TAGLINE = "独立开发者· SEO 出海研究社区"
+# 站外实体锚点（GitHub 源码仓库），用于 Organization.sameAs
+SITE_SAMEAS = "https://github.com/HorizonWing/cloudflare-workers-bbs-Nexus"
 ALLOW_REGISTRATION = "true"
 # PBKDF2 迭代次数。免费版 Workers CPU 上限较低时可下调到 50000
 PASSWORD_ITERATIONS = "100000"

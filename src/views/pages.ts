@@ -1,13 +1,23 @@
 import type { Ctx, PostRow, TopicRow } from '../types';
 import type { Category, Topic, User } from '../lib/types';
 import type { EditablePost, NotificationRow, DraftRow } from '../lib/db';
-import { categoryDesc, categoryName, formatDate, formatDateTime, formatRelative } from '../lib/i18n';
+import { categoryDesc, categoryName, formatDate, formatDateTime, formatRelative, siteTagline } from '../lib/i18n';
 import { escapeHtml as e, plainText, topicPath } from '../lib/utils';
 import { avatar, catChip, csrfField, emptyState, icon, pagination, roleBadge, topicRow } from './ui';
 import { layout } from './layout';
 import { enabledProviders } from '../lib/oauth';
 import { imgbedEnabled } from '../lib/imgbed';
 import { effectiveVisibility, visibilityLabelKey, type Visibility } from '../lib/visibility';
+
+/**
+ * 审计修复：核心主题帖的手写 meta description（原为正文机械截断 181 字符，含换行残留）。
+ * 仅覆盖已发布的核心 SEO 帖（中文文案）；新帖继续走自动摘要，数量多后再迁移到数据层。
+ */
+const TOPIC_SEO_DESC: Record<number, string> = {
+  3: '一套从定方向到上站的八步找词 SOP：词根拓展、按搜索量与 KD 筛词、谷歌趋势判断新词、KGR 看竞争、逐位看第一页、KDRoi 排性价比，并附 2026 收紧版筛选参数与三个易踩的坑。',
+  4: '关键词值不值得做，过五关：有人搜（搜索量）、抢得动（KD/KGR/第一页结构）、意图清、有窗口期（谷歌趋势）、能变现（CPC/广告主），再用 KDRoi 排先后；附 heic to jpg 等 3 个词的逐关拆解。',
+  7: 'Search Console 抓取统计持续下滑，先按 CDN/WAF→状态码与 robots→响应速度→内链孤儿页→GSC Discovery/Refresh 五步排查，区分自然回落与真实故障；附可复制的 curl 命令与踩坑记录。',
+};
 import { visibilityChips, visibilityChipsForm, visibilityDefaultFor } from './visibility';
 import { renderCached, refreshPostHtml } from '../lib/render-cache';
 import { turnstileWidget } from '../lib/turnstile';
@@ -54,6 +64,7 @@ export function homePage(
         )}</span></div></div>`
       : ''
   }
+  <h1 class="visually-hidden">${e(ctx.siteName)} · ${e(siteTagline(ctx))}</h1>
   <div class="feed-head">
     <div class="tabs">
       ${tabs
@@ -72,21 +83,40 @@ export function homePage(
 
   // 站点级结构化数据：WebSite + SearchAction（搜索表单的参数名就是 q）
   const origin = ctx.url.origin;
+  const websiteId = `${origin}/#website`;
+  const orgId = `${origin}/#organization`;
+  const sameAs = (ctx.env.SITE_SAMEAS || '').split(',').map((u) => u.trim()).filter(Boolean);
+  // 实体锚定（审计 Round 3）：WebSite @id/inLanguage/publisher + 独立 Organization 节点，供全站 @id 引用
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: ctx.siteName,
-    url: `${origin}/`,
-    description: ctx.t('seo.homeDesc', { site: ctx.siteName }),
-    potentialAction: {
-      '@type': 'SearchAction',
-      // 只写路由真实支持的取参方式：/search?q={搜索词}
-      target: {
-        '@type': 'EntryPoint',
-        urlTemplate: `${origin}/search?q={search_term_string}`,
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': websiteId,
+        name: ctx.siteName,
+        url: `${origin}/`,
+        description: ctx.t('seo.homeDesc', { site: ctx.siteName }),
+        inLanguage: ctx.locale,
+        publisher: { '@id': orgId },
+        potentialAction: {
+          '@type': 'SearchAction',
+          // 只写路由真实支持的取参方式：/search?q={搜索词}
+          target: {
+            '@type': 'EntryPoint',
+            urlTemplate: `${origin}/search?q={search_term_string}`,
+          },
+          'query-input': 'required name=search_term_string',
+        },
       },
-      'query-input': 'required name=search_term_string',
-    },
+      {
+        '@type': 'Organization',
+        '@id': orgId,
+        name: ctx.siteName,
+        url: `${origin}/`,
+        description: ctx.t('seo.aboutDesc', { site: ctx.siteName }),
+        ...(sameAs.length ? { sameAs } : {}),
+      },
+    ],
   };
 
   return layout(ctx, {
@@ -200,7 +230,8 @@ export function categoryPage(
     name: categoryLabel,
     url: catUrl,
     description: catDesc,
-    isPartOf: { '@type': 'WebSite', name: ctx.siteName, url: `${ctx.url.origin}/` },
+    inLanguage: ctx.locale,
+    isPartOf: { '@id': `${ctx.url.origin}/#website` },
     ...(data.topics.length
       ? {
           mainEntity: {
@@ -275,7 +306,7 @@ export function topicPage(
       <h1>${e(topic.title)}</h1>
       <div class="topic-submeta">
         <div class="topic-submeta-info">
-          <span>${e(formatRelative(topic.created_at, ctx.locale, ctx.t))}</span>
+          <time datetime="${new Date(topic.created_at).toISOString()}">${e(formatRelative(topic.created_at, ctx.locale, ctx.t))}</time>
           <span class="meta-dot">·</span>
           <span>${icon('eye', 14)}${topic.views}</span>
           <span class="meta-dot">·</span>
@@ -441,6 +472,10 @@ export function topicPage(
     datePublished: new Date(topic.created_at).toISOString(),
     dateModified: new Date(topic.last_post_at).toISOString(),
     author: { '@type': 'Person', name: topic.author_name, url: authorUrl },
+    inLanguage: ctx.locale,
+    articleSection: categoryName({ name: topic.category_name, name_en: topic.category_name_en }, ctx.locale),
+    isPartOf: { '@id': `${ctx.url.origin}/#website` },
+    commentCount: Math.max(topic.reply_count, 0),
     text: plainBody,
     ...(shareImage ? { image: shareImage } : {}),
     ...(topic.tags
@@ -476,7 +511,7 @@ export function topicPage(
   return layout(ctx, {
     body,
     title: topic.title,
-    description: topic.excerpt || undefined,
+    description: TOPIC_SEO_DESC[topic.id] || topic.excerpt || undefined,
     sidebar: `${topicAuthorCard(ctx, topic, opener)}${data.sidebar}`,
     noindex: topic.is_deleted === 1,
     // 只有登录且未锁帖时页面才有可提交的写表单
@@ -1123,18 +1158,25 @@ export function profilePage(
 
   // Person：只写页面上真实存在且公开的字段；没有官网 / 头像就不写对应键
   const personUrl = `${ctx.url.origin}/u/${p.username}`;
+  // ProfilePage 包裹 Person（Google 个人资料页增强要求 mainEntity）
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Person',
-    name: p.display_name,
-    alternateName: p.username,
+    '@type': 'ProfilePage',
     url: personUrl,
-    ...(p.bio ? { description: p.bio } : {}),
-    ...(p.website ? { sameAs: [p.website] } : {}),
-    ...(p.location ? { homeLocation: { '@type': 'Place', name: p.location } } : {}),
-    ...(p.avatar_url ? { image: p.avatar_url } : {}),
-    // 加入时间与发帖数是公共主页上可见的数字
-    ...(p.created_at ? { memberOf: { '@type': 'Organization', name: ctx.siteName, url: `${ctx.url.origin}/` } } : {}),
+    inLanguage: ctx.locale,
+    mainEntity: {
+      '@type': 'Person',
+      '@id': `${personUrl}#person`,
+      name: p.display_name,
+      alternateName: p.username,
+      url: personUrl,
+      ...(p.bio ? { description: p.bio } : {}),
+      ...(p.website ? { sameAs: [p.website] } : {}),
+      ...(p.location ? { homeLocation: { '@type': 'Place', name: p.location } } : {}),
+      ...(p.avatar_url ? { image: p.avatar_url } : {}),
+      // 加入时间与发帖数是公共主页上可见的数字
+      ...(p.created_at ? { memberOf: { '@id': `${ctx.url.origin}/#organization` } } : {}),
+    },
   };
 
   return layout(ctx, {
@@ -1752,7 +1794,7 @@ export function errorPage(ctx: Ctx, status: number, message?: string): string {
 export function aboutPage(ctx: Ctx, content: string): string {
   const body = `<div class="page-head"><h1>${e(ctx.t('footer.about'))}</h1></div>
     <article class="card article-card"><div class="md">${content}</div></article>`;
-  return layout(ctx, { body, title: ctx.t('footer.about') });
+  return layout(ctx, { body, title: ctx.t('footer.about'), description: ctx.t('seo.aboutDesc', { site: ctx.siteName }) });
 }
 
 export function replyPreview(html: string): string {

@@ -55,6 +55,11 @@ export function inspectRequest(req: Request, env: Env): GuardDecision {
   const url = new URL(req.url);
   const path = url.pathname;
 
+  // RFC 9116 security.txt：审计发现被下方 scan-path 规则 403 误伤，先于扫描路径判断放行
+  if (path === '/security.txt' || path === '/.well-known/security.txt') {
+    return { blocked: false, trustedBot: true };
+  }
+
   if (SCAN_PATHS.test(path)) return { blocked: true, reason: 'scan-path' };
 
   // 健康检查允许空 UA（监控系统常用）；robots / sitemap / feed 对所有 UA 开放，

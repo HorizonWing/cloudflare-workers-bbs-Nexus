@@ -42,7 +42,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   // static.cloudflareinsights.com 是 Cloudflare Web Analytics 自动注入的 beacon：
   // 不放行会让每次访问在控制台留下 CSP 违规错误（Lighthouse 最佳做法扣分）。
   'content-security-policy':
-    "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://challenges.cloudflare.com; connect-src 'self' https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; child-src https://challenges.cloudflare.com; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com; connect-src 'self' https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; child-src https://challenges.cloudflare.com; font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 };
 
 function withSecurityHeaders(res: Response): Response {
@@ -51,7 +51,7 @@ function withSecurityHeaders(res: Response): Response {
     if (!headers.has(k)) headers.set(k, v);
   }
   if (!headers.has('strict-transport-security')) {
-    headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
+    headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains; preload');
   }
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
@@ -153,6 +153,19 @@ export default {
   async fetch(req: Request, env: Env, exec: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
+
+    // 审计 Q1/S5：http 源是完整在线的重复源（200 + 协议镜像 canonical，cookie 无 Secure）。
+    // 仅生产执行 http→https 301：wrangler dev 会把请求 URL 呈现为自定义域
+    //（http://linzhou.dev，与生产同形），本地用 .dev.vars 的 LOCAL_DEV 标记豁免。
+    if (url.protocol === 'http:' && !env.LOCAL_DEV) {
+      return redirectResponse(`https://${url.host}${url.pathname}${url.search}`, [], 301);
+    }
+    if (url.hostname === 'www.linzhou.dev') {
+      return redirectResponse(`https://linzhou.dev${url.pathname}${url.search}`, [], 301);
+    }
+    if (path !== '/' && url.pathname !== path) {
+      return redirectResponse(`${url.origin}${path}${url.search}`, [], 301);
+    }
 
     // 静态资源由 Assets 处理，这里只兜底 favicon
     if (path === '/favicon.ico') return redirectResponse('/favicon.svg', [], 301);

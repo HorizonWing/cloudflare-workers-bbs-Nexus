@@ -116,37 +116,84 @@ get('/search', async (ctx) => {
 });
 
 get('/about', (ctx) => {
-  const zh = `### 关于 ${ctx.siteName}
+  const zh = `# 关于 ${ctx.siteName}
 
-这是一个运行在 **Cloudflare Workers + D1** 之上的轻量社区：
+${ctx.siteName} 是一个面向**独立开发者与出海站长**的中文 SEO 关键词研究社区：分享找词方法、搜索意图判断、竞争度评估与 Google Search Console 实操。社区运行在 **Cloudflare Workers + D1** 之上，边缘渲染、包体轻、支持 Markdown 与多种第三方登录。
 
-- 边缘渲染，全球访问延迟极低
-- 零第三方运行时依赖，包体积小
-- 支持 Markdown、点赞、收藏、通知与举报
-- 支持 GitHub / Google / GitLab / Gitee / Discord / OIDC 登录
+# 运营者
 
-### 社区准则
+本站由 **林舟**（[@linzhou](/u/linzhou)）独立开发与维护——从站点代码到内容更新都由站长本人负责。建站初衷：把「独立开发者出海如何做 SEO」这件事里零散的方法论、踩坑记录与可复制的操作步骤，沉淀成可以持续讨论和更新的中文帖子。
+
+# 联系方式
+
+- **站内私信**：登录后私信 [@linzhou](/u/linzhou)（最推荐，通常 1-2 个工作日内回复）
+- **内容纠错 / 合作 / 广告**：同样请先通过站内私信联系，说明来意
+- 站点问题与功能建议：欢迎直接发帖到「[站点公告](/c/announcements)」板块
+
+# 社区准则
 
 1. 保持友善，尊重不同观点
 2. 不发布违法、侵权或骚扰内容
 3. 发帖前先搜索，避免重复
-4. 广告与推广请先联系管理员`;
+4. 广告与推广请先联系管理员
+5. 分享实操经验时请尽量给出数据来源与操作步骤，方便他人复现
 
-  const en = `### About ${ctx.siteName}
+# 隐私与数据
 
-A lightweight community running on **Cloudflare Workers + D1**:
+- 本站仅使用必要的 Cookie：登录会话、CSRF 防护与语言偏好
+- 访问统计使用 Cloudflare Web Analytics（匿名聚合，不用于识别个人）
+- 注册时提供的邮箱仅用于登录与必要的账户通知，不向第三方出售或共享
+- 如需查询或删除你的账户数据，请通过站内私信联系运营者
 
-- Edge-rendered for low latency worldwide
-- Zero third-party runtime dependencies
-- Markdown, likes, bookmarks, notifications and reports
-- Sign in with GitHub / Google / GitLab / Gitee / Discord / OIDC
+# 版权与转载
 
-### Guidelines
+本站原创内容版权归作者所有。转载请注明作者与原文链接（本站帖子 URL）；商业转载或批量采集请先联系运营者。
+
+# 技术栈
+
+- 运行时：Cloudflare Workers + D1 + R2
+- 渲染：服务端直出 HTML，爬虫无需执行 JavaScript 即可读取正文
+- 已向 Google Search Console 与 Bing Webmaster Tools 提交站点地图
+- 支持 GitHub / Google / GitLab / Gitee / Discord / OIDC 登录与 Markdown 写作`;
+
+  const en = `# About ${ctx.siteName}
+
+${ctx.siteName} is a Chinese-language community for **indie developers and go-global site owners** doing SEO keyword research: finding keywords, judging search intent, assessing competition, and hands-on Google Search Console work. It runs on **Cloudflare Workers + D1** with edge rendering and Markdown support.
+
+# Operator
+
+The site is independently built and maintained by **Linzhou (林舟)** — [@linzhou](/u/linzhou). The goal: turn scattered go-global SEO know-how into durable, discussable Chinese-language posts.
+
+# Contact
+
+- **Direct message**: sign in and DM [@linzhou](/u/linzhou) (preferred)
+- Corrections, partnerships and advertising: please DM first
+
+# Guidelines
 
 1. Be kind and respect different opinions
 2. No illegal, infringing or harassing content
 3. Search before posting to avoid duplicates
-4. Contact admins before advertising`;
+4. Contact admins before advertising
+5. Share sources and reproducible steps when posting hands-on experience
+
+# Privacy
+
+- Only necessary cookies are used: session, CSRF protection and language preference
+- Traffic analytics: Cloudflare Web Analytics (anonymous aggregate)
+- Email addresses are used only for sign-in and essential account notices; never sold or shared
+- To request account data access or deletion, DM the operator
+
+# Copyright
+
+Original content is owned by its authors. Repost with attribution and a link to the original topic; contact the operator for commercial or bulk reuse.
+
+# Stack
+
+- Cloudflare Workers + D1 + R2
+- Server-rendered HTML — crawlers can read full content without executing JavaScript
+- Sitemaps submitted to Google Search Console and Bing Webmaster Tools
+- Markdown authoring and GitHub / Google / GitLab / Gitee / Discord / OIDC sign-in`;
 
   return ctx.html(aboutPage(ctx, renderMarkdown(ctx.locale === 'zh-CN' ? zh : en)));
 });

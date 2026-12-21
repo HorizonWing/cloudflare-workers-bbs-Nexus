@@ -13,6 +13,10 @@ export interface Env {
   SITE_NAME?: string;
   SITE_TAGLINE?: string;
   SITE_URL?: string;
+  /** 站外实体锚点（逗号分隔），用于 Organization.sameAs */
+  SITE_SAMEAS?: string;
+  /** 仅 .dev.vars 本地开发标记：wrangler dev 会以自定义域呈现请求 URL，入口据此豁免 http→https 301 */
+  LOCAL_DEV?: string;
   ALLOW_REGISTRATION?: string;
   DEV_LOGIN?: string;
   PASSWORD_ITERATIONS?: string;

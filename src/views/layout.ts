@@ -184,6 +184,10 @@ export function footer(ctx: Ctx): string {
 export function layout(ctx: Ctx, opts: LayoutOptions): string {
   const title = opts.title ? `${opts.title} · ${ctx.siteName}` : `${ctx.siteName} · ${siteTagline(ctx)}`;
   const desc = opts.description || siteTagline(ctx);
+  // 审计修复：og:image 全站缺失（9/9 采样页）。默认分享图兜底；帖子含首图时仍优先首图。
+  const ogImage = opts.article?.image || `${ctx.url.origin}/og-default.png`;
+  // 根路径规范 URL 不带尾斜杠（对齐 Google 已选形态；GSC URL Inspection 实测 canonical 冲突修复）
+  const canonicalUrl = opts.article?.url || (ctx.url.pathname === '/' ? ctx.url.origin : `${ctx.url.origin}${ctx.url.pathname}`);
   const bodyClass = ['page', opts.bodyClass || ''].filter(Boolean).join(' ');
   const main = `<main id="main" class="${opts.wide ? 'container-wide' : ''}">
       ${emailBanner(ctx)}
@@ -205,13 +209,19 @@ ${opts.noindex ? '<meta name="robots" content="noindex,nofollow" />' : ''}
 <meta property="og:site_name" content="${e(ctx.siteName)}" />
 <meta property="og:title" content="${e(title)}" />
 <meta property="og:description" content="${e(desc)}" />
-<meta property="og:url" content="${e(opts.article?.url || ctx.url.origin + ctx.url.pathname)}" />
+<meta property="og:url" content="${e(canonicalUrl)}" />
 ${
   opts.article?.image
     ? `<meta property="og:image" content="${e(opts.article.image)}" />
+<meta property="og:image:alt" content="${e(title)}" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:image" content="${e(opts.article.image)}" />`
-    : '<meta name="twitter:card" content="summary" />'
+    : `<meta property="og:image" content="${e(ogImage)}" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="${e(ctx.siteName)} · ${e(siteTagline(ctx))}" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="${e(ogImage)}" />`
 }
 ${
   opts.article
@@ -222,7 +232,7 @@ ${opts.article.section ? `<meta property="article:section" content="${e(opts.art
 ${(opts.article.tags || []).map((tag) => `<meta property="article:tag" content="${e(tag)}" />`).join('\n')}`
     : ''
 }
-<link rel="canonical" href="${e(opts.article?.url || ctx.url.origin + ctx.url.pathname)}" />
+<link rel="canonical" href="${e(canonicalUrl)}" />
 <link rel="alternate" type="application/rss+xml" title="${e(ctx.siteName)}" href="/feed.xml" />
 <link rel="alternate" type="application/atom+xml" title="${e(ctx.siteName)}" href="/feed.atom" />
 ${
@@ -233,7 +243,7 @@ ${
 }
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="/app.css" />
-<script>(function(){try{var t=localStorage.getItem('cfbbs-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script>
+<script src="/theme.js"></script>
 ${
   opts.jsonLd
     ? // 序列化后 escape < 防止提前闭合 script（JSON 里本来不该有 HTML）
@@ -266,7 +276,7 @@ export async function buildSidebar(
   siteStatsIn?: { topics: number; posts: number; users: number; online: number },
 ): Promise<string> {
   const [fetched, members] = await Promise.all([
-    siteStatsIn ? Promise.resolve(null) : fetchStats(ctx.env),
+    siteStatsIn ? Promise.resolve(null) : fetchStats(ctx.env, ctx.user),
     topMembers(ctx.env, 6),
   ]);
   const siteStats = siteStatsIn || (fetched as { topics: number; posts: number; users: number; online: number });

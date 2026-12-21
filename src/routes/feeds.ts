@@ -199,7 +199,7 @@ get('/sitemap.xml', async (ctx) => {
   }
 
   const urls = [
-    `<url><loc>${origin}/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>`,
+    `<url><loc>${origin}</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>`,
     `<url><loc>${origin}/categories</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>`,
     `<url><loc>${origin}/tags</loc><changefreq>daily</changefreq><priority>0.5</priority></url>`,
     `<url><loc>${origin}/about</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>`,
@@ -226,40 +226,27 @@ ${urls.join('\n')}
   });
 });
 
-get('/robots.txt', (ctx) => {
-  // 明确拒绝的 AI 训练 / 商业采集爬虫（应用层同样会直接 403，这里是双保险）
-  const blockedBots = [
-    'GPTBot',
-    'ChatGPT-User',
-    'OAI-SearchBot',
-    'CCBot',
-    'ClaudeBot',
-    'anthropic-ai',
-    'Google-Extended',
-    'Bytespider',
-    'Amazonbot',
-    'Applebot-Extended',
-    'meta-externalagent',
-    'PerplexityBot',
-    'Diffbot',
-    'omgili',
-    'Timpibot',
-    'ImagesiftBot',
-    'cohere-ai',
-    'AhrefsBot',
-    'SemrushBot',
-    'MJ12bot',
-    'DotBot',
-    'DataForSeoBot',
-    'BLEXBot',
-    'SeznamBot',
-    'PetalBot',
-    'YisouSpider',
-    'Scrapy',
-  ];
-  const blocked = blockedBots.map((bot) => `User-agent: ${bot}\nDisallow: /\n`).join('\n');
+// RFC 9116 security.txt。联系方式未确认前只指向 /about（Verified-Facts 门禁：不编造邮箱）
+const securityTxt = [
+  'Contact: https://linzhou.dev/about',
+  'Preferred-Languages: zh-CN, en-US',
+  'Expires: 2027-12-31T00:00:00.000Z',
+].join('\n');
+const securityTxtHeaders = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' };
+get('/security.txt', () => new Response(securityTxt, { headers: securityTxtHeaders }));
+get('/.well-known/security.txt', () => new Response(securityTxt, { headers: securityTxtHeaders }));
 
-  const body = `# 搜索引擎
+// ---------------------------------------------------------------------------
+// 爬虫策略（用户指令：开启所有爬虫 bot 的访问权限）
+//   - 所有搜索、AI 引用、AI 训练、SEO 工具爬虫一律 Allow（仅保留后台/私有路径的通用 Disallow）
+//   - 不再有按 UA 区分的 Disallow: / 规则
+// ---------------------------------------------------------------------------
+// IndexNow 密钥（Bing/IndexNow 协议：密钥文件即所有权证明，可公开）
+const INDEXNOW_KEY = 'cc9ab7dc8d9adbf54697f3c50c04132d';
+
+get('/robots.txt', (ctx) => {
+  const body = `# 所有爬虫（搜索引擎 / AI 引用 / AI 训练 / SEO 工具）均可抓取全站内容
+# 仅以下私有与重复路径不对爬虫开放（对所有 UA 一致）
 User-agent: *
 Allow: /
 Disallow: /admin
@@ -273,12 +260,37 @@ Disallow: /login
 Disallow: /register
 Disallow: /messages
 Disallow: /post/
+Disallow: /lang/
 
-# AI 训练 / 商业采集爬虫
-${blocked}
 Sitemap: ${ctx.url.origin}/sitemap.xml
 `;
   return new Response(body, {
-    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' },
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' },
   });
+});
+
+// IndexNow 密钥文件：https://linzhou.dev/<key>.txt
+get(`/${INDEXNOW_KEY}.txt`, () => new Response(INDEXNOW_KEY, { headers: { 'content-type': 'text/plain; charset=utf-8' } }));
+
+// llms.txt：面向 AI 助手的站点导览（仅事实内容，不含任何提示词式指令）
+get('/llms.txt', (ctx) => {
+  const origin = ctx.url.origin;
+  const body = `# ${ctx.siteName}
+
+> ${ctx.t('seo.homeDesc', { site: ctx.siteName })}
+
+## 核心页面
+- [首页](${origin}/): 最新主题与板块导航
+- [关于](${origin}/about): 站点定位、运营者与社区准则
+- [全部板块](${origin}/categories): 分类目录
+- [标签](${origin}/tags): 主题标签
+- [站点地图](${origin}/sitemap.xml)
+- [RSS](${origin}/feed.xml)
+
+## 说明
+- 本站为中文社区，聚焦独立开发者出海 SEO：关键词研究、搜索意图判断、Search Console 实操。
+- 内容以论坛主题帖形式发布；回答型内容直接引用帖子正文与数据即可。
+- 联系方式见 ${origin}/about。
+`;
+  return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
 });

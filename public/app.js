@@ -1622,6 +1622,9 @@
       } catch (e) {
         // 坏数据不应该影响正文其余部分
       }
+      // 审计修复：JS 绘图成功后隐藏服务端的数据表格（爬虫 / 无 JS 用户仍可见真实数值）
+      var dataEl = figure.querySelector('.md-chart-data');
+      if (dataEl && figure.querySelector('.md-chart-canvas svg')) dataEl.setAttribute('hidden', '');
     });
   }
 
