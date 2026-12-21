@@ -101,7 +101,6 @@ const zh = {
   originalToggle: '查看作者原帖文字',
   sourceLabel: '原作者与来源',
   followOnX: (handle: string) => `去 X 关注 @${handle}`,
-  viewDollarDance: '查看 DollarDance 原页面',
   sourceNote:
     '内容数据来源：DollarDance（dollardance.app/picks）。原文与译文版权归原作者及原平台所有，本站仅作学习索引与中文精读摘录；欢迎前往 X 查看原帖并关注作者。',
   verified: '已认证',
@@ -195,7 +194,6 @@ const en: typeof zh = {
   originalToggle: "Read the author's original text",
   sourceLabel: 'Author & source',
   followOnX: (handle: string) => `Follow @${handle} on X`,
-  viewDollarDance: 'View the original DollarDance page',
   sourceNote:
     'Data source: DollarDance (dollardance.app/picks). Original posts and Chinese close readings remain the property of their authors and platforms; this page is a study index. Please read the original on X and follow the author.',
   verified: 'Verified',
@@ -727,7 +725,6 @@ export function pickDetailPage(ctx: Ctx, data: PickDetailData): string {
   const origin = ctx.url.origin;
   const articleUrl = `${origin}${pickPath(pick.slug)}`;
   const sourceUrl = safeHttpUrl(pick.sourceUrl);
-  const pageUrl = safeHttpUrl(pick.pageUrl);
   const authorUrl = safeHttpUrl(pick.author.profileUrl);
 
   const datePublished = isoOrEmpty(pick.publishedAt) || isoOrEmpty(pick.modifiedAt) || new Date().toISOString();
@@ -851,13 +848,6 @@ export function pickDetailPage(ctx: Ctx, data: PickDetailData): string {
         authorUrl
           ? `<a class="btn btn-primary btn-sm" href="${e(authorUrl)}" target="_blank" rel="noopener noreferrer nofollow">${e(
               L.followOnX(pick.author.handle),
-            )}</a>`
-          : ''
-      }
-      ${
-        pageUrl
-          ? `<a class="btn btn-outline btn-sm" href="${e(pageUrl)}" target="_blank" rel="noopener noreferrer">${e(
-              L.viewDollarDance,
             )}</a>`
           : ''
       }
