@@ -1,0 +1,134 @@
+[16:04:19] Playwright: /Users/sockstack/node_modules/playwright
+[16:04:19] Chrome: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+[16:04:19] Output: /Users/sockstack/Documents/code/cloudflare-workers-bbs-Nexus/research/dollardance-picks
+[16:04:19] Concurrency=3, delay=120ms, maxAttempts=3
+[16:04:20] Opening list page https://dollardance.app/picks
+[16:04:23] Initial SSR loaderData: page=1, items=24, total=83, totalPages=4
+[16:04:23] Page 1: DOM cards=24, API items=24, slugMatch=true
+[16:04:23]   screenshot /Users/sockstack/Documents/code/cloudflare-workers-bbs-Nexus/research/dollardance-picks/screenshots/list-page-1.png
+[16:04:24]   captured list serverFn payload: page=2, items=24
+[16:04:24] Page 2: DOM cards=24, API items=24, slugMatch=true
+[16:04:24]   screenshot /Users/sockstack/Documents/code/cloudflare-workers-bbs-Nexus/research/dollardance-picks/screenshots/list-page-2.png
+[16:04:25]   captured list serverFn payload: page=3, items=24
+[16:04:26] Page 3: DOM cards=24, API items=24, slugMatch=true
+[16:04:26]   screenshot /Users/sockstack/Documents/code/cloudflare-workers-bbs-Nexus/research/dollardance-picks/screenshots/list-page-3.png
+[16:04:26]   captured list serverFn payload: page=4, items=11
+[16:04:26] Page 4: DOM cards=11, API items=11, slugMatch=true
+[16:04:26]   screenshot /Users/sockstack/Documents/code/cloudflare-workers-bbs-Nexus/research/dollardance-picks/screenshots/list-page-4.png
+[16:04:27]   captured list serverFn payload: page=1, items=0
+[16:04:28] Zero-category probe 出海综合: cards=0, text="出海精选 全部免费开放阅读 · 直达原帖与作者主页 一线出海开发者的真实经验，提炼核心后轻松读 持续精选 X 平台上的中英文出海实战复盘、增长打法与收入案例，为你总结核心要点并提供流畅中文精读。所有内容均保留完整来源，欢迎点击直达原帖并关注"
+[16:04:28] List complete: 83 items, unique slugs=83
+[16:04:29]   [1/83] ✓ addyosmani-04760171 (Claude Code工程指南：用6层自动化测试护栏让A…) attempt=1
+[16:04:29]   [2/83] ✓ xbaodao-seo-geo-dual-traffic-playbook-92234773 (独立站上线两个月做到$6,119：SEO与GEO双线打法…) attempt=1
+[16:04:31]   [3/83] ✓ axu_ai-saas-template-117k-recap-07922803 (副业做SaaS模板两年收入11.7万美元：Mkdirs与…) attempt=1
+[16:04:31]   [4/83] ✓ filippanoski-saas-funnel-conversion-50k-mrr-72255752 ($50k MRR SaaS 漏斗复盘：注册到付费转化率 …) attempt=1
+[16:04:32]   [5/83] ✓ marvintangai-78353056 (每天两小时挖新词全手册：22个真出货找词法与6组套娃公式…) attempt=1
+[16:04:32]   [6/83] ✓ guillaumebardet-01813756 (从0做到500万刀ARR：信号驱动AI外呼月约300场D…) attempt=1
+[16:04:34]   [7/83] ✓ coodersio-08292008 (新词站4天1.5万点击登Google第一：headbop…) attempt=1
+[16:04:34]   [8/83] ✓ xaiwind-27021612 (网站出海新人必读12篇长文地图：从选词建站到72小时出单…) attempt=1
+[16:04:34]   [9/83] ✓ robhoffman_-38279117 (Web 4.0增长套利：2027年面向AI Agent营…) attempt=1
+[16:04:36]   [10/83] ✓ romanbuildsaas-93064421 (两月发243个诱饵：SaaS靠LinkedIn矩阵月获数…) attempt=1
+[16:04:37]   [11/83] ✓ arthuryuzbashev-53831368 (21岁独开做到月入1.11万美元：6次Reddit封号与…) attempt=1
+[16:04:37]   [12/83] ✓ robj3d3-18291023 (零成本平替500刀AEO工具：开源脚本透视ChatGPT…) attempt=1
+[16:04:39]   [13/83] ✓ tuanle-88700893 (40亿播放操盘手：给Replit等App做短视频自然增长…) attempt=1
+[16:04:39]   [14/83] ✓ vincentlinwx-48758406 (拆解Claude Code自动评测与爬山闭环：降本80%…) attempt=1
+[16:04:39]   [15/83] ✓ lievancool-99202978 (5.3亿曝光仅分4495刀：拆解Dan Koe主页货架千…) attempt=1
+[16:04:41]   [16/83] ✓ liziyume-52135674 (59仓库1045个PR实测：从会话式切到多Bot研发闭环…) attempt=1
+[16:04:41]   [17/83] ✓ aq37377-78357066 (40站抢新词却13单0实收：出海工具站SEO、转化与GE…) attempt=1
+[16:04:41]   [18/83] ✓ stringers_cn-40219060 (4919款跟进App实测：抄作业胜率翻6倍但前5%拿走9…) attempt=1
+[16:04:43]   [19/83] ✓ qianshuixia2026-07497664 (新站2个月一半注册来自ChatGPT：13笔付费的6步G…) attempt=1
+[16:04:43]   [20/83] ✓ poysa213-44648091 (ChatGPT单访客收益翻倍：SEO与AI搜索月入1万美…) attempt=1
+[16:04:43]   [21/83] ✓ guojifanbill-32992166 (两次月入万刀的Web出海系统：四向找词、云上站与AI复盘…) attempt=1
+[16:04:45]   [22/83] ✓ milachervenkova-92939836 (一人管40个联盟站冲日赚千刀：Codex批量维护与防HC…) attempt=1
+[16:04:45]   [23/83] ✓ tibo_maker-71569141 (45个购买信号+全套提示词：AI冷启动获客压到7美分一条…) attempt=1
+[16:04:45]   [24/83] ✓ aymanbaig-61162940 (中小企业AI落地实收55万美元：100+次交付定价与避坑…) attempt=1
+[16:04:47]   [25/83] ✓ aleksascales-29330706 (40亿播放切片操盘拆解：7类出海业务的短视频低成本获客经…) attempt=1
+[16:04:47]   [26/83] ✓ buildwtim-91143799 (Reddit零推销带来70%流量：SaaS自建社区获客5…) attempt=1
+[16:04:47]   [27/83] ✓ lievancool-89481170 (78天26粉赚9920美元实扒：X出海起号单价账本与4大…) attempt=1
+[16:04:49]   [28/83] ✓ xaiwind-14509988 (Orca多Agent工作台全攻略：一人指挥多AI编程与2…) attempt=1
+[16:04:49]   [29/83] ✓ illyism-83162421 (77万条AI回答实证：70.9%被引用品牌隐身与5大GE…) attempt=1
+[16:04:49]   [30/83] ✓ edinsoncode-56005962 (实测37个AI创业抵用金：零VC也能领8.9万美元云与A…) attempt=1
+[16:04:51]   [31/83] ✓ waterxig-51518952 (零服务器直连108个建站工具：ChatGPT与Gemin…) attempt=1
+[16:04:51]   [32/83] ✓ vigstar1-57348554 (个人AI Agent怎么赚钱？算透抽佣、联盟、卡费与广告…) attempt=1
+[16:04:51]   [33/83] ✓ addyosmani-96353512 (Claude Code团队亲授10招：用自验证闭环与TL…) attempt=1
+[16:04:53]   [34/83] ✓ julscales-77844192 (0广告费50天收6735美元：App靠TikTok图文轮…) attempt=1
+[16:04:53]   [35/83] ✓ yikunchen1983-57136735 (哥飞深圳出海大会实录：669万访客后台、GEO验证与3.…) attempt=1
+[16:04:53]   [36/83] ✓ ksimback-83680742 (横评819个GitHub仓库：出海SEO与AEO工具实测…) attempt=1
+[16:04:55]   [37/83] ✓ i_am_oil_oil-58584623 (纯AI自动化短视频工作流：Orca养Bot日更4条跑出1…) attempt=1
+[16:04:55]   [38/83] ✓ maubaron-05593786 (AI无露脸短视频月入2万美元实操：20个盈利号拆解与PS…) attempt=1
+[16:04:55]   [39/83] ✓ i_am_oil_oil-85243483 (Nano Banana 3 API实测与算账：6大网页多…) attempt=1
+[16:04:57]   [40/83] ✓ ddjcxx-67102785 (开源Google Flow Skill：13分钟量产4K…) attempt=1
+[16:04:57]   [41/83] ✓ starter_story-47277870 (3款垂直运动App做到月入11.7万美元：弃UGC转垂直…) attempt=1
+[16:04:57]   [42/83] ✓ minlibuilds-15947506 (12家海外AI视频平台拆解：9倍价差、投流与GEO增长打…) attempt=1
+[16:04:59]   [43/83] ✓ kidousproatlife-88707515 (从0做到月入10.3万美元：Inframail零融资冷启…) attempt=1
+[16:04:59]   [44/83] ✓ maubaron-18784088 (把App做到月入15万美元：用AI复刻爆款短视频的7步实…) attempt=1
+[16:04:59]   [45/83] ✓ nicholasdulait-29608453 (SEO多Agent群工程实战：共享站点状态、控制层与6节…) attempt=1
+[16:05:01]   [46/83] ✓ startupideaspod-65714573 (3人团队9个AI部门：7个月冲到8000万美元年化流水拆…) attempt=1
+[16:05:01]   [47/83] ✓ ethanplusai-14336263 (新域名从0到1：60步技术SEO与社区冷启动完整清单…) attempt=1
+[16:05:01]   [48/83] ✓ i_am_oil_oil-24922756 (一人AI团队实战：用本地多Bot架构管4款产品研发运维与…) attempt=1
+[16:05:02]   [49/83] ✓ startupideaspod-58279849 (Composio用AI+百位创作者6个月获3.5亿播放，…) attempt=1
+[16:05:02]   [50/83] ✓ hezhiyan7-ai-site-10-months-zero-to-1k-08852543 (独立开发AI网站出海10个月：从焦虑迷茫到月入千刀，完整…) attempt=1
+[16:05:03]   [51/83] ✓ lievancool-ai-monetization-five-paths-review-10294689 (退学做AI一年实测5条变现路：联盟买量佣金6万，工具站只…) attempt=1
+[16:05:04]   [52/83] ✓ leopardracer-ai-agents-dead-saas-turnaround-41115606 (1200美元买下濒死SaaS，AI代理8天做到9140美…) attempt=1
+[16:05:04]   [53/83] ✓ trans86_api-ai-api-relay-58-days-21068997 (95元启动AI中转站58天做到12万流水：自建号池、自研…) attempt=1
+[16:05:05]   [54/83] ✓ maiyangai-orca-github-top50-open-source-20971373 (Orca 九个月冲进 GitHub 前 50：四人团队如…) attempt=1
+[16:05:06]   [55/83] ✓ molunerfinn-picgo-cloud-monetization-review-74992118 (开源 PicGo 做云服务商业化：从 0 注册到首单付费…) attempt=1
+[16:05:06]   [56/83] ✓ rachidsettas-ai-storybook-print-on-demand-94283141 (AI定制儿童绘本按需印刷：排灯节单本6周卖4万美元的复盘…) attempt=1
+[16:05:08]   [57/83] ✓ marvintangai-seo-launch-redesign-payment-pitfalls-68547929 (独立站找词之后：上站、改站、收款12个致命坑复盘…) attempt=1
+[16:05:08]   [58/83] ✓ kkkemiweb-keyword-selection-checklist-tool-sit-64086387 (独立开发者选词清单：四类词直接排除，无痕翻谷歌前两页判断…) attempt=1
+[16:05:08]   [59/83] ✓ hamburgerai-ios-agent-fleet-playbook-55978567 (1人+6个Agent做iOS App：从选品到付费墙的完…) attempt=1
+[16:05:09]   [60/83] ✓ bozhou_ai-kavel-ai-seo-teardown-53844712 (AI视频站Kavel.ai五个月做到8.4万月访问：外链…) attempt=1
+[16:05:10]   [61/83] ✓ starter_story-ugc-creator-farm-growth-playbook-02535601 (AI电商建站工具从YouTube联盟转UGC矩阵，月收入…) attempt=1
+[16:05:11]   [62/83] ✓ situking-ai-game-14-versions-qa-54211803 (零代码用AI做水浒联机页游：14个版本迭代与自动化验收复…) attempt=1
+[16:05:11]   [63/83] ✓ webjuice_ie-14848310 (16年WordPress迁Astro+CF实账：56站月…) attempt=1
+[16:05:12]   [64/83] ✓ ting_267-posting-api-seo-mcp-8k-mrr-60646632 (发帖API小站靠359个SEO页面和早做MCP做到月订阅…) attempt=1
+[16:05:12]   [65/83] ✓ bozhou_ai-seven-sites-two-weeks-pitfalls-00165131 (两周连上7个站的血泪复盘：新词半衰期、外链灌水与工具站打…) attempt=1
+[16:05:13]   [66/83] ✓ suraj_sharma14-79130948 (Vibe Coding出海避坑：未出首单就可能踩雷的6大…) attempt=1
+[16:05:15]   [67/83] ✓ zhuyiheng36033-30906203 (零成本平替Clay：海外B2B买点信号与5组Google…) attempt=1
+[16:05:16]   [68/83] ✓ aleyda-38253330 (SEOFOMO免费24套标杆页：281项标注拆解SEO与…) attempt=1
+[16:05:16]   [69/83] ✓ keywordian-26355730 (HCU后目录站复兴：除广告外11种多元变现路径与挑词指南…) attempt=1
+[16:05:18]   [70/83] ✓ starter_story-41756977 (零代码用Claude做健身App：6个月月入1.4万美元…) attempt=1
+[16:05:18]   [71/83] ✓ thisathkr-45872231 (42种高传播X推文爆款结构逆向拆解：底层心理与AI批量套…) attempt=1
+[16:05:18]   [72/83] ✓ lievancool-affiliate-site-google-ads-6-steps-25495390 (海外联盟营销从零建站到投出第一条Google搜索广告的6…) attempt=1
+[16:05:20]   [73/83] ✓ arthuryuzbashev-19579271 (独立开发月入1万美元营销清单：SEO、Reddit与X零…) attempt=1
+[16:05:20]   [74/83] ✓ indexsy-64444344 (自吹榜单被AI搜索清理后：2027年依然有效的GEO实操…) attempt=1
+[16:05:21]   [75/83] ✓ starter_story-39053418 (大学生用Claude一周做极简多肽App：28天流水5万…) attempt=1
+[16:05:21]   [76/83] ✓ geekcatx-99841012 (Antigravity+NB3实战：6大玩法、5条变现路…) attempt=1
+[16:05:22]   [77/83] ✓ hezhiyan7-70541813 (用AI分析AI推荐：AI rap视频站如何被ChatGP…) attempt=1
+[16:05:23]   [78/83] ✓ tibo_maker-ai-visibility-audit-prompts-83109031 (独立开发者必看：29个提示词完成AI可见性审计，让Cha…) attempt=1
+[16:05:23]   [79/83] ✓ starter_story-micro-saas-40k-month-journey-72368632 (独立开发 7 年零收入后转型：Bazzly 做到月入 4…) attempt=1
+[16:05:23]   [80/83] ✓ guojifanbill-36411965 (做了一年网站没赚到钱，我总结了8条出海认知教训…) attempt=1
+[16:05:24]   [81/83] ✓ underwoodxie96-seo-niche-ai-subscription-lessons-86421344 (新站11月收入复盘：品牌站坑、中小niche SEO、A…) attempt=1
+[16:05:24]   [82/83] ✓ ychisbest-seo-keyword-research-ads-8000-72769573 (靠做站挂广告一年赚8000刀：新词选品与弱竞品反查的SE…) attempt=1
+[16:05:25]   [83/83] ✓ tibo_maker-saas-growth-playbook-0-to-200k-mrr-07159730 (独立开发者从0到20万美金MRR的分阶段获客打法复盘…) attempt=1
+[16:05:25] Details finished in 57.6s; ok=83/83
+[16:05:25] Wrote /Users/sockstack/Documents/code/cloudflare-workers-bbs-Nexus/research/dollardance-picks/dollardance-picks.raw.json (22.51 MB (23,600,732 B))
+[16:05:25] Validation: PASS (22/22)
+[16:05:25]   PASS  list.total == 83  — total=83
+[16:05:25]   PASS  list page counts == [24,24,24,11]  — pageCounts=[24,24,24,11]
+[16:05:25]   PASS  list pages == 4  — pages=4
+[16:05:25]   PASS  83 unique slugs  — count=83, unique=83
+[16:05:25]   PASS  DOM card slugs == serverFn payload slugs on every page  — [{"page":1,"dom":24,"api":24,"match":true},{"page":2,"dom":24,"api":24,"match":true},{"page":3,"dom":24,"api":24,"match":true},{"page":4,"dom":11,"api":11,"match":true}]
+[16:05:25]   PASS  all details HTTP 200  — 83/83
+[16:05:25]   PASS  detail title non-empty for all  — missing=0 
+[16:05:25]   PASS  detail author non-empty for all  — missing=0 
+[16:05:25]   PASS  detail reading body non-empty for all  — missing=0 
+[16:05:25]   PASS  detail original-post body non-empty for all  — missing=0 
+[16:05:25]   PASS  detail loader slug == list slug for all  — 83/83
+[16:05:25]   PASS  list title == detail h1 for all  — mismatches=0 []
+[16:05:25]   PASS  canonical URL == list detailUrl for all  — mismatches=0 []
+[16:05:25]   PASS  originalPostUrl consistent list vs detail  — 83/83
+[16:05:25]   PASS  原帖原文 tab captured visible panel for all  — 83/83
+[16:05:25]   PASS  reading HTML sanitized (no script/style/iframe/event attrs/javascript:)  — regex scan over all sanitized reading HTML
+[16:05:25]   PASS  JSON-LD parsed for all details  — 83/83
+[16:05:25]   PASS  category counts match page filter labels (incl. 出海综合=0)  — [{"label":"SEO 与获客","expected":37,"actual":37,"pass":true},{"label":"定价与变现","expected":16,"actual":16,"pass":true},{"label":"冷启动与发布","expected":12,"actual":12,"pass":true},{"label"
+[16:05:25]   PASS  API categoryCounts maps onto DOM labels  — {"SEO 与获客":37,"独立开发复盘":1,"冷启动与发布":12,"定价与变现":16,"踩坑与避雷":5,"产品与技术":12}
+[16:05:25]   PASS  detail category distribution == list distribution  — {"detailCatDist":{"产品与技术":12,"SEO 与获客":37,"冷启动与发布":12,"定价与变现":16,"踩坑与避雷":5,"独立开发复盘":1},"listCodeCat":{"产品与技术":12,"SEO 与获客":37,"冷启动与发布":12,"定价与变现":16,"踩坑与避雷":5,"独立开发复盘":1}}
+[16:05:25]   PASS  detail language distribution == list distribution  — {"detailLangDist":{"en":40,"zh":43},"listCodeLang":{"en":40,"zh":43}}
+[16:05:25]   PASS  detail format distribution == list distribution  — {"detailFormatDist":{"article":58,"thread":4,"post":21},"listCodeFormat":{"article":58,"thread":4,"post":21}}
+[16:05:25] Categories: {"SEO 与获客":37,"定价与变现":16,"产品与技术":12,"冷启动与发布":12,"踩坑与避雷":5,"独立开发复盘":1}
+[16:05:25] Languages: {"中文原帖":43,"英文精读":40}
+[16:05:25] Formats: {"X 长文":58,"单帖精选":21,"长帖串联":4}
+[16:05:25] Volume: readingHtml=1.04 MB (1,091,503 B), readingText=368379 chars, originalText=927392 chars, markdown=405431 chars
+[16:05:25] Summary: /Users/sockstack/Documents/code/cloudflare-workers-bbs-Nexus/research/dollardance-picks/SUMMARY.md
+[16:05:25] Done in 65.9s

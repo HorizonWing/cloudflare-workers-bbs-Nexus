@@ -23,6 +23,7 @@ import { cleanupOrphanUploads } from './lib/cleanup';
 
 // 路由注册（副作用导入）
 import './routes/home';
+import './routes/picks';
 import './routes/topic';
 import './routes/auth';
 import './routes/email';

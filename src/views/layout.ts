@@ -50,8 +50,86 @@ function langSwitch(ctx: Ctx): string {
 export function header(ctx: Ctx, activeKey?: string): string {
   const u = ctx.user;
   const active = activeKey;
+  const picksLabel = ctx.locale === 'zh-CN' ? '出海精选' : 'Picks';
+  const picksMenu =
+    ctx.locale === 'zh-CN'
+      ? {
+          kicker: 'DollarDance · 出海精选',
+          featureTitle: '把一线出海实战，读成可复用的方法。',
+          featureDesc: 'X 长文与长帖的中文精读、要点提炼，直达原作者。',
+          featureCta: '浏览全部精选',
+          footLead: '按你的方式读',
+          categories: [
+            { code: 'growth_seo', label: 'SEO 与获客', desc: '搜索增长与 AI 引用', tone: 1 },
+            { code: 'monetization', label: '定价与变现', desc: '订阅、转化与收入复盘', tone: 2 },
+            { code: 'launch_story', label: '冷启动与发布', desc: '从 0 到 1 与首发打法', tone: 3 },
+            { code: 'product_build', label: '产品与技术', desc: 'AI 编程与工程实践', tone: 5 },
+            { code: 'pitfalls', label: '踩坑与避雷', desc: '合规、封号与失败教训', tone: 4 },
+            { code: 'indie_mindset', label: '独立开发复盘', desc: '一人公司的真实账本', tone: 6 },
+          ],
+          sorts: [
+            { value: 'latest', label: '最新发布' },
+            { value: 'popular', label: '最受欢迎' },
+            { value: 'bookmarks', label: '收藏最多' },
+          ],
+        }
+      : {
+          kicker: 'DollarDance · Picks',
+          featureTitle: 'Field notes from builders going global.',
+          featureDesc: 'Close readings and key points from X long-form posts, with the original authors one click away.',
+          featureCta: 'Browse all picks',
+          footLead: 'Read your way',
+          categories: [
+            { code: 'growth_seo', label: 'SEO & Growth', desc: 'Search growth and AI citations', tone: 1 },
+            { code: 'monetization', label: 'Pricing & Revenue', desc: 'Subscriptions, funnels and revenue', tone: 2 },
+            { code: 'launch_story', label: 'Launch & Cold Start', desc: 'Zero-to-one and first launches', tone: 3 },
+            { code: 'product_build', label: 'Product & Tech', desc: 'AI coding and engineering craft', tone: 5 },
+            { code: 'pitfalls', label: 'Pitfalls', desc: 'Compliance, bans and hard lessons', tone: 4 },
+            { code: 'indie_mindset', label: 'Indie Retrospectives', desc: 'The real books of solo builders', tone: 6 },
+          ],
+          sorts: [
+            { value: 'latest', label: 'Latest' },
+            { value: 'popular', label: 'Most popular' },
+            { value: 'bookmarks', label: 'Most bookmarked' },
+          ],
+        };
   const navItem = (href: string, label: string, key: string) =>
     `<a class="main-nav-link ${active === key ? 'is-active' : ''}" href="${href}">${label}</a>`;
+  const picksCategories = picksMenu.categories
+    .map(
+      (cat) =>
+        `<a class="nav-menu-cat" href="/picks?category=${encodeURIComponent(cat.code)}" style="--dot:var(--chart-${cat.tone})"><strong>${e(
+          cat.label,
+        )}</strong><span>${e(cat.desc)}</span></a>`,
+    )
+    .join('');
+  const picksSorts = picksMenu.sorts
+    .map(
+      (sort) =>
+        `<a href="${sort.value === 'latest' ? '/picks' : `/picks?sort=${encodeURIComponent(sort.value)}`}">${e(sort.label)}</a>`,
+    )
+    .join('');
+  const picksNav = `<details class="dropdown nav-menu">
+      <summary class="main-nav-link nav-menu-trigger ${active === 'picks' ? 'is-active' : ''}">${e(picksLabel)}${icon('chevronDown', 13)}</summary>
+      <div class="nav-menu-panel">
+        <div class="nav-menu-grid">
+          <a class="nav-menu-feature" href="/picks">
+            <span class="nav-menu-kicker">${e(picksMenu.kicker)}</span>
+            <strong>${e(picksMenu.featureTitle)}</strong>
+            <span class="nav-menu-feature-desc">${e(picksMenu.featureDesc)}</span>
+            <span class="nav-menu-feature-cta">${e(picksMenu.featureCta)}${icon('chevronRight', 13)}</span>
+          </a>
+          <div class="nav-menu-cats">${picksCategories}</div>
+        </div>
+        <div class="nav-menu-foot">
+          <span class="nav-menu-foot-label">${e(picksMenu.footLead)}</span>
+          <div class="nav-menu-foot-links">${picksSorts}</div>
+        </div>
+      </div>
+    </details>`;
+  const mobilePicksCategories = picksMenu.categories
+    .map((cat) => `<a href="/picks?category=${encodeURIComponent(cat.code)}">${e(cat.label)}</a>`)
+    .join('');
 
   return `<header class="site-header">
   <div class="container header-inner">
@@ -63,6 +141,7 @@ export function header(ctx: Ctx, activeKey?: string): string {
       ${navItem('/', ctx.t('nav.home'), 'home')}
       ${navItem('/?sort=hot', ctx.t('nav.hot'), 'hot')}
       ${navItem('/categories', ctx.t('nav.categories'), 'categories')}
+      ${picksNav}
     </nav>
     <form class="header-search" action="/search" method="get" role="search">
       ${icon('search', 16)}
@@ -122,6 +201,8 @@ export function header(ctx: Ctx, activeKey?: string): string {
     <a class="mobile-link" href="/">${icon('home', 17)}${e(ctx.t('nav.home'))}</a>
     <a class="mobile-link" href="/?sort=hot">${icon('fire', 17)}${e(ctx.t('nav.hot'))}</a>
     <a class="mobile-link" href="/categories">${icon('listIcon', 17)}${e(ctx.t('nav.categories'))}</a>
+    <a class="mobile-link" href="/picks">${icon('sparkles', 17)}${e(picksLabel)}</a>
+    <div class="mobile-subnav" aria-label="${e(picksLabel)}">${mobilePicksCategories}</div>
     <a class="mobile-link" href="/new">${icon('plus', 17)}${e(ctx.t('nav.newTopic'))}</a>
     ${u ? `<a class="mobile-link" href="/drafts">${icon('file', 17)}${e(ctx.t('user.drafts'))}</a>` : ''}
     ${u ? `<a class="mobile-link" href="/notifications">${icon('bell', 17)}${e(ctx.t('nav.notifications'))}</a>
@@ -150,6 +231,7 @@ export function emailBanner(ctx: Ctx): string {
 }
 
 export function footer(ctx: Ctx): string {
+  const picksLabel = ctx.locale === 'zh-CN' ? '出海精选' : 'Picks';
   return `<footer class="site-footer">
   <div class="container footer-inner">
     <div class="footer-brand">
@@ -159,6 +241,7 @@ export function footer(ctx: Ctx): string {
       <h2>${e(ctx.t('footer.community'))}</h2>
       <a class="footer-link" href="/">${e(ctx.t('nav.home'))}</a>
       <a class="footer-link" href="/categories">${e(ctx.t('nav.categories'))}</a>
+      <a class="footer-link" href="/picks">${e(picksLabel)}</a>
       <a class="footer-link" href="/search">${e(ctx.t('nav.search'))}</a>
       <a class="footer-link" href="/tags">${e(ctx.t('tags.title'))}</a>
     </div>

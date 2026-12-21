@@ -1,0 +1,393 @@
+{
+ "generatedAt": "2026-12-21T16:05:25.824Z",
+ "passed": true,
+ "checks": [
+  {
+   "name": "list.total == 83",
+   "pass": true,
+   "detail": "total=83"
+  },
+  {
+   "name": "list page counts == [24,24,24,11]",
+   "pass": true,
+   "detail": "pageCounts=[24,24,24,11]"
+  },
+  {
+   "name": "list pages == 4",
+   "pass": true,
+   "detail": "pages=4"
+  },
+  {
+   "name": "83 unique slugs",
+   "pass": true,
+   "detail": "count=83, unique=83"
+  },
+  {
+   "name": "DOM card slugs == serverFn payload slugs on every page",
+   "pass": true,
+   "detail": "[{\"page\":1,\"dom\":24,\"api\":24,\"match\":true},{\"page\":2,\"dom\":24,\"api\":24,\"match\":true},{\"page\":3,\"dom\":24,\"api\":24,\"match\":true},{\"page\":4,\"dom\":11,\"api\":11,\"match\":true}]"
+  },
+  {
+   "name": "all details HTTP 200",
+   "pass": true,
+   "detail": "83/83"
+  },
+  {
+   "name": "detail title non-empty for all",
+   "pass": true,
+   "detail": "missing=0 "
+  },
+  {
+   "name": "detail author non-empty for all",
+   "pass": true,
+   "detail": "missing=0 "
+  },
+  {
+   "name": "detail reading body non-empty for all",
+   "pass": true,
+   "detail": "missing=0 "
+  },
+  {
+   "name": "detail original-post body non-empty for all",
+   "pass": true,
+   "detail": "missing=0 "
+  },
+  {
+   "name": "detail loader slug == list slug for all",
+   "pass": true,
+   "detail": "83/83"
+  },
+  {
+   "name": "list title == detail h1 for all",
+   "pass": true,
+   "detail": "mismatches=0 []"
+  },
+  {
+   "name": "canonical URL == list detailUrl for all",
+   "pass": true,
+   "detail": "mismatches=0 []"
+  },
+  {
+   "name": "originalPostUrl consistent list vs detail",
+   "pass": true,
+   "detail": "83/83"
+  },
+  {
+   "name": "原帖原文 tab captured visible panel for all",
+   "pass": true,
+   "detail": "83/83"
+  },
+  {
+   "name": "reading HTML sanitized (no script/style/iframe/event attrs/javascript:)",
+   "pass": true,
+   "detail": "regex scan over all sanitized reading HTML"
+  },
+  {
+   "name": "JSON-LD parsed for all details",
+   "pass": true,
+   "detail": "83/83"
+  },
+  {
+   "name": "category counts match page filter labels (incl. 出海综合=0)",
+   "pass": true,
+   "detail": "[{\"label\":\"SEO 与获客\",\"expected\":37,\"actual\":37,\"pass\":true},{\"label\":\"定价与变现\",\"expected\":16,\"actual\":16,\"pass\":true},{\"label\":\"冷启动与发布\",\"expected\":12,\"actual\":12,\"pass\":true},{\"label\":\"产品与技术\",\"expected\":12,\"actual\":12,\"pass\":true},{\"label\":\"独立开发复盘\",\"expected\":1,\"actual\":1,\"pass\":true},{\"label\":\"踩坑与避雷\",\"expected\":5,\"actual\":5,\"pass\":true},{\"label\":\"出海综合\",\"expected\":0,\"actual\":0,\"pass\":true}]"
+  },
+  {
+   "name": "API categoryCounts maps onto DOM labels",
+   "pass": true,
+   "detail": "{\"SEO 与获客\":37,\"独立开发复盘\":1,\"冷启动与发布\":12,\"定价与变现\":16,\"踩坑与避雷\":5,\"产品与技术\":12}"
+  },
+  {
+   "name": "detail category distribution == list distribution",
+   "pass": true,
+   "detail": "{\"detailCatDist\":{\"产品与技术\":12,\"SEO 与获客\":37,\"冷启动与发布\":12,\"定价与变现\":16,\"踩坑与避雷\":5,\"独立开发复盘\":1},\"listCodeCat\":{\"产品与技术\":12,\"SEO 与获客\":37,\"冷启动与发布\":12,\"定价与变现\":16,\"踩坑与避雷\":5,\"独立开发复盘\":1}}"
+  },
+  {
+   "name": "detail language distribution == list distribution",
+   "pass": true,
+   "detail": "{\"detailLangDist\":{\"en\":40,\"zh\":43},\"listCodeLang\":{\"en\":40,\"zh\":43}}"
+  },
+  {
+   "name": "detail format distribution == list distribution",
+   "pass": true,
+   "detail": "{\"detailFormatDist\":{\"article\":58,\"thread\":4,\"post\":21},\"listCodeFormat\":{\"article\":58,\"thread\":4,\"post\":21}}"
+  }
+ ],
+ "failedItems": [],
+ "categoryChecks": [
+  {
+   "label": "SEO 与获客",
+   "expected": 37,
+   "actual": 37,
+   "pass": true
+  },
+  {
+   "label": "定价与变现",
+   "expected": 16,
+   "actual": 16,
+   "pass": true
+  },
+  {
+   "label": "冷启动与发布",
+   "expected": 12,
+   "actual": 12,
+   "pass": true
+  },
+  {
+   "label": "产品与技术",
+   "expected": 12,
+   "actual": 12,
+   "pass": true
+  },
+  {
+   "label": "独立开发复盘",
+   "expected": 1,
+   "actual": 1,
+   "pass": true
+  },
+  {
+   "label": "踩坑与避雷",
+   "expected": 5,
+   "actual": 5,
+   "pass": true
+  },
+  {
+   "label": "出海综合",
+   "expected": 0,
+   "actual": 0,
+   "pass": true
+  }
+ ],
+ "categoryDistribution": {
+  "SEO 与获客": 37,
+  "定价与变现": 16,
+  "产品与技术": 12,
+  "冷启动与发布": 12,
+  "踩坑与避雷": 5,
+  "独立开发复盘": 1
+ },
+ "categoryCodeDistribution": {
+  "growth_seo": 37,
+  "monetization": 16,
+  "product_build": 12,
+  "launch_story": 12,
+  "pitfalls": 5,
+  "indie_mindset": 1
+ },
+ "apiCategoryCounts": {
+  "growth_seo": 37,
+  "indie_mindset": 1,
+  "launch_story": 12,
+  "monetization": 16,
+  "pitfalls": 5,
+  "product_build": 12
+ },
+ "languageDistribution": {
+  "中文原帖": 43,
+  "英文精读": 40
+ },
+ "languageCodeDistribution": {
+  "zh": 43,
+  "en": 40
+ },
+ "detailLanguageDistribution": {
+  "zh": 43,
+  "en": 40
+ },
+ "formatDistribution": {
+  "X 长文": 58,
+  "单帖精选": 21,
+  "长帖串联": 4
+ },
+ "formatCodeDistribution": {
+  "article": 58,
+  "post": 21,
+  "thread": 4
+ },
+ "detailFormatDistribution": {
+  "article": 58,
+  "post": 21,
+  "thread": 4
+ },
+ "missingFieldCounts": {
+  "list": {
+   "slug": 0,
+   "detailUrl": 0,
+   "title": 0,
+   "summary": 0,
+   "bullets": 0,
+   "authorName": 0,
+   "authorHandle": 0,
+   "authorUrl": 0,
+   "publishedAt": 0,
+   "dateLabel": 0,
+   "language": 0,
+   "languageCode": 0,
+   "format": 0,
+   "formatCode": 0,
+   "category": 0,
+   "categoryCode": 0,
+   "tags": 0,
+   "likes": 0,
+   "bookmarks": 0,
+   "reposts": 0,
+   "replies": 0,
+   "views": 0,
+   "originalPostUrl": 0,
+   "apiMediaUrls": 10,
+   "cardImageUrls": 7,
+   "cardMediaImageUrls": 83
+  },
+  "detail": {
+   "slug": 0,
+   "title": 0,
+   "metaDescription": 0,
+   "publishedAt": 0,
+   "dateModified": 0,
+   "author.displayName": 0,
+   "author.handle": 0,
+   "author.profileUrl": 0,
+   "category.label": 0,
+   "category.code": 0,
+   "language.label": 0,
+   "language.code": 0,
+   "format.label": 0,
+   "format.code": 0,
+   "tags": 0,
+   "readingMinutes": 0,
+   "wordCount": 0,
+   "metrics.likes": 0,
+   "metrics.bookmarks": 0,
+   "metrics.views": 0,
+   "originalPostUrl": 0,
+   "mediaUrls": 10,
+   "coverImageUrl": 26,
+   "reading.html": 0,
+   "reading.text": 0,
+   "reading.markdown": 0,
+   "reading.toc": 3,
+   "reading.headings": 3,
+   "original.text": 0,
+   "original.html": 56,
+   "summary.tldr": 0,
+   "summary.keyPoints": 0,
+   "summary.takeaways": 0,
+   "actionChecklist.items": 0,
+   "resources.api.tools": 11,
+   "resources.api.links": 5,
+   "related.relatedPicksSlugs": 1,
+   "related.moreFromAuthorSlugs": 50
+  }
+ },
+ "volume": {
+  "readingHtmlBytes": {
+   "count": 83,
+   "total": 1091503,
+   "avg": 13150.6,
+   "min": 1260,
+   "max": 88231,
+   "median": 8813
+  },
+  "readingTextChars": {
+   "count": 83,
+   "total": 368379,
+   "avg": 4438.3,
+   "min": 386,
+   "max": 31743,
+   "median": 2831
+  },
+  "readingMarkdownChars": {
+   "count": 83,
+   "total": 405431,
+   "avg": 4884.7,
+   "min": 414,
+   "max": 34947,
+   "median": 3065
+  },
+  "originalTextChars": {
+   "count": 83,
+   "total": 927392,
+   "avg": 11173.4,
+   "min": 357,
+   "max": 52980,
+   "median": 8095
+  },
+  "originalHtmlBytes": {
+   "count": 83,
+   "total": 705165,
+   "avg": 8496,
+   "min": 0,
+   "max": 99155,
+   "median": 0
+  }
+ },
+ "totals": {
+  "readingHtmlBytesTotal": 1091503,
+  "readingHtmlCharsTotal": 591363,
+  "readingTextCharsTotal": 368379,
+  "readingMarkdownCharsTotal": 405431,
+  "originalTextCharsTotal": 927392,
+  "originalHtmlBytesTotal": 705165
+ },
+ "structureTotals": {
+  "tables": 13,
+  "codeBlocks": 60,
+  "inlineCodes": 1500,
+  "blockquotes": 165,
+  "lists": 572,
+  "paragraphs": 2256,
+  "links": 1124,
+  "images": 100,
+  "headings": 867,
+  "itemsWithTables": 6,
+  "itemsWithCodeBlocks": 7,
+  "itemsWithBlockquotes": 33,
+  "itemsWithInlineImages": 11,
+  "itemsWithOriginalHtml": 27,
+  "itemsWithGallery": 33,
+  "itemsWithCover": 57,
+  "itemsWithTags": 83,
+  "itemsWithChecklist": 83,
+  "itemsWithResources": 81,
+  "itemsWithRelated": 82
+ },
+ "related": {
+  "distinctTotal": 48,
+  "insideCatalog": 48,
+  "outsideCatalog": 0,
+  "outsideCatalogSlugs": []
+ },
+ "textSanity": {
+  "mojibakeSuspected": []
+ },
+ "titleMismatch": [],
+ "canonicalMismatch": [],
+ "screenshots": [
+  {
+   "file": "screenshots/list-page-1.png",
+   "bytes": 249644
+  },
+  {
+   "file": "screenshots/list-page-2.png",
+   "bytes": 200498
+  },
+  {
+   "file": "screenshots/list-page-3.png",
+   "bytes": 204949
+  },
+  {
+   "file": "screenshots/list-page-4.png",
+   "bytes": 141842
+  }
+ ],
+ "zeroCategoryProbe": {
+  "label": "出海综合",
+  "cardCount": 0,
+  "mainTextHead": "出海精选 全部免费开放阅读 · 直达原帖与作者主页 一线出海开发者的真实经验，提炼核心后轻松读 持续精选 X 平台上的中英文出海实战复盘、增长打法与收入案例，为你总结核心要点并提供流畅中文精读。所有内容均保留完整来源，欢迎点击直达原帖并关注原博主。 83 已收录干货精选 推荐关注的出海博主 点击进入合集或直接前往 X 关注 Starter Story @starter_story · 5 篇 Eric @lievancool · 4 篇 Tibo @tibo_maker · 3 篇 oil-oil @i_am_oil_oil · 3 篇 Marvin Tang @marvintangai · 2 篇 泊舟 @bozhou_ai · 2 篇 想风 @xaiwind · 2 篇 AD Addy Osmani @addyosmani · 2 篇 全部语言 中文原帖 英文精读 最新发布 全部 (8"
+ },
+ "fileSizes": {
+  "rawJsonBytes": 23600732,
+  "validationJsonBytes": 9724,
+  "summaryMdBytes": 19126
+ }
+}

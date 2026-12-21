@@ -10,6 +10,7 @@ import {
 } from '../lib/db';
 import { categoryName, siteTagline } from '../lib/i18n';
 import { topicPath } from '../lib/utils';
+import { allPicks, pickPath } from '../lib/picks';
 
 function xmlEscape(input: string): string {
   return input
@@ -200,6 +201,7 @@ get('/sitemap.xml', async (ctx) => {
 
   const urls = [
     `<url><loc>${origin}</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>`,
+    `<url><loc>${origin}/picks</loc><changefreq>daily</changefreq><priority>0.9</priority></url>`,
     `<url><loc>${origin}/categories</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>`,
     `<url><loc>${origin}/tags</loc><changefreq>daily</changefreq><priority>0.5</priority></url>`,
     `<url><loc>${origin}/about</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>`,
@@ -213,6 +215,10 @@ get('/sitemap.xml', async (ctx) => {
     ...latest.topics.map(
       (t) =>
         `<url><loc>${origin}${topicPath(t)}</loc><lastmod>${new Date(t.last_post_at).toISOString()}</lastmod><priority>0.8</priority></url>`,
+    ),
+    ...allPicks().map(
+      (p) =>
+        `<url><loc>${origin}${pickPath(p.slug)}</loc><lastmod>${new Date(p.modifiedAt || p.publishedAt).toISOString()}</lastmod><priority>0.8</priority></url>`,
     ),
   ];
 
@@ -283,6 +289,7 @@ get('/llms.txt', (ctx) => {
 - [首页](${origin}/): 最新主题与板块导航
 - [关于](${origin}/about): 站点定位、运营者与社区准则
 - [全部板块](${origin}/categories): 分类目录
+- [出海精选](${origin}/picks): 精选 X 平台中英文出海实战复盘与中文精读
 - [标签](${origin}/tags): 主题标签
 - [站点地图](${origin}/sitemap.xml)
 - [RSS](${origin}/feed.xml)
