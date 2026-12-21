@@ -14,7 +14,7 @@
 - 字数下限 1500 是 engineering_added 的操作化建议值（非来源阈值）。按 2026-12-22 数据：≥1500 字 52 篇、800–1499 字 23 篇、<800 字 8 篇。
 - 列表页 `/picks` 落地态可索引；所有带参数的列表变体（`page / language / format / sort / category / q`）一律 `noindex,follow`，并去掉 `layout()` 固定输出的跨页 canonical（`src/views/picks.ts` 的 `patchHead`）。
 - 标签 / 作者筛选链接加 `rel="nofollow"`（它们指向 noindex 的站内搜索页）。
-- 落地页「编辑热读」只推可索引的精选（互动分前 24 名里过门禁的前 4 篇），首屏主推不再指向 noindex 页。
+- 落地页「编辑热读」只推可索引的精选（互动分前 24 名里过门禁的前 3 篇：1 首推 + 2 侧卡），首屏主推不再指向 noindex 页。
 - 原帖原文不再进 SSR HTML：展开时由 `public/picks.js` 从 `/picks/:slug/original`（JSON，`X-Robots-Tag: noindex`）取纯文本；可索引页的正文因此只剩精读 + 要点。
 - `layout()` 未改动（全站 CRITICAL 符号）；robots / canonical 的调整只在 Picks 视图输出上做。
 

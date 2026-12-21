@@ -484,7 +484,8 @@ export function picksListPage(ctx: Ctx, data: PicksListData): string {
       trending.length
         ? `<div class="picks-feature-side">${trending
             .filter((item) => item.slug !== featured.slug)
-            .slice(0, 3)
+            // 与 routes/picks.ts 的 PICKS_FEATURED_SLOTS 对齐：1 首推 + 2 侧卡
+            .slice(0, 2)
             .map((item) =>
               featureCard(item, { lead: false, tone: toneOf(stats, item.category), lang: languageLabel(stats, item.language), L }),
             )

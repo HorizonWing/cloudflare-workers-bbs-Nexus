@@ -7,7 +7,7 @@
 
 | 页面 | 路径 | 内容 |
 |---|---|---|
-| 出海精选列表 | `/picks` | 刊头 + 3 项数据统计、编辑热读（1 大 3 小）、搜索/语言/形式/排序、主题筛选、目录式 2 列卡片、分页、热门标签/常驻作者/数据说明侧栏、空态 |
+| 出海精选列表 | `/picks` | 刊头 + 3 项数据统计、编辑热读（1 大 2 小）、搜索/语言/形式/排序、主题筛选、目录式 2 列卡片、分页、热门标签/常驻作者/数据说明侧栏、空态 |
 | 精选详情 | `/picks/:slug` | 阅读进度条、字号 A−/A/重置/A+、复制链接、X 原帖直达、速读框（TL;DR + 核心要点 + 可带走的做法）、桌面/移动目录、正文精读、原帖原文折叠（展开时按需加载，不进 SSR HTML）、作者与来源卡、标签、上一篇/下一篇、3 篇延伸阅读 |
 | Header 菜单 | 全站桌面头部 / 移动菜单 / 页脚 | 桌面「出海精选 / Picks」mega menu：品牌导读卡 + 6 个主题直达 + 最新/最热/收藏最多排序快捷入口；点击外部或 Esc 收起，当前页高亮；移动端提供 6 个主题子导航 |
 | SEO | `sitemap.xml`、`llms.txt`、页面 JSON-LD、索引门禁 | 1 个列表 URL + 首批 10 个可索引详情 URL（其余 73 篇 `noindex,follow`，规则与扩批见 [picks-seo-indexing.md](./picks-seo-indexing.md)）；参数页一律 `noindex,follow` 且无跨页 canonical；`CollectionPage + ItemList + BreadcrumbList`；`Article + BreadcrumbList` |

@@ -25,8 +25,8 @@ import { pickDetailPage, picksListPage } from '../views/picks';
 
 /** 列表每页条数（数据层允许 6–24，默认 12） */
 const PICKS_PAGE_SIZE = 12;
-/** 落地页推荐区：1 篇首推 + 3 篇热门侧卡 */
-const PICKS_FEATURED_SLOTS = 4;
+/** 落地页推荐区：1 篇首推 + 2 篇热门侧卡 */
+const PICKS_FEATURED_SLOTS = 3;
 
 function parseLanguage(value: string): '' | PickLanguage {
   return value === 'zh' || value === 'en' ? value : '';
@@ -74,7 +74,7 @@ get('/picks', (ctx) => {
   // 落地页推荐区：首推取互动分（赞 + 收藏×2 + 转发）最高的 1 篇，其后 3 篇作热门侧卡；
   // 与「最新」排序解耦，所以首推标签写「编辑热读」而不是「最新」。
   // 只推可索引的精选（lib/picks.ts 索引门禁）：首屏主推不指向 noindex 页，并把入口权重给到样本页；
-  // 在互动分前 24 名里取过门禁的前 4 篇。
+  // 在互动分前 24 名里取过门禁的前 3 篇（1 首推 + 2 侧卡）。
   let featured: PickItem | null = null;
   let trending: PickItem[] = [];
   if (isLanding) {
