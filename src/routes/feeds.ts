@@ -10,7 +10,7 @@ import {
 } from '../lib/db';
 import { categoryName, siteTagline } from '../lib/i18n';
 import { topicPath } from '../lib/utils';
-import { allPicks, pickPath } from '../lib/picks';
+import { indexablePicks, pickPath } from '../lib/picks';
 
 function xmlEscape(input: string): string {
   return input
@@ -216,9 +216,11 @@ get('/sitemap.xml', async (ctx) => {
       (t) =>
         `<url><loc>${origin}${topicPath(t)}</loc><lastmod>${new Date(t.last_post_at).toISOString()}</lastmod><priority>0.8</priority></url>`,
     ),
-    ...allPicks().map(
+    // 精选详情只放可索引的（lib/picks.ts 索引门禁：字数 + 首批样本名单），priority 低于论坛帖的 0.8，
+    // 让原创帖优先；规则与扩批见 docs/picks-seo-indexing.md
+    ...indexablePicks().map(
       (p) =>
-        `<url><loc>${origin}${pickPath(p.slug)}</loc><lastmod>${new Date(p.modifiedAt || p.publishedAt).toISOString()}</lastmod><priority>0.8</priority></url>`,
+        `<url><loc>${origin}${pickPath(p.slug)}</loc><lastmod>${new Date(p.modifiedAt || p.publishedAt).toISOString()}</lastmod><priority>0.6</priority></url>`,
     ),
   ];
 

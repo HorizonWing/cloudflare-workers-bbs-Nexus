@@ -5513,14 +5513,16 @@ html.lightbox-open body {
 }
 
 /* =========================================================================
-   Picks — 出海精选（独立编辑刊物式列表 / 长文阅读页）
+   Picks — 出海精选（编辑刊物式列表 / 长文阅读页）
    所有类名以 picks-* / pick-* 隔离，沿用站点暖珊瑚 + 米色设计令牌。
+   尺寸刻度与首页 / 板块 / 帖子页对齐：容器 1160、侧栏 296 + 间距 26、
+   卡片 radius 12、按钮 38 / 输入 42、正文 16.5 / 1.82、展示标题衬线 400。
    ========================================================================= */
 
 .picks-page,
 .picks-detail {
   width: 100%;
-  max-width: 1220px;
+  max-width: 1160px;
   margin: 0 auto;
   padding: 0 20px;
   color: var(--text);
@@ -5534,17 +5536,17 @@ html.lightbox-open body {
 .picks-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.15em;
+  gap: 9px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   line-height: 1.4;
   text-transform: uppercase;
   color: var(--primary-text);
 }
 .picks-eyebrow::before {
   content: '';
-  width: 26px;
+  width: 22px;
   height: 1px;
   flex: 0 0 auto;
   background: currentColor;
@@ -5555,101 +5557,100 @@ html.lightbox-open body {
 .picks-masthead {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.78fr);
-  grid-template-rows: auto auto;
-  gap: 48px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto;
+  column-gap: 40px;
   align-items: end;
-  padding: 26px 0 42px;
+  padding: 10px 0 20px;
   border-bottom: 1px solid var(--border-strong);
 }
+/* 刊头双线：主线下面 4px 再压一条细线 */
 .picks-masthead::after {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -5px;
+  bottom: -4px;
   height: 1px;
   background: var(--border);
   pointer-events: none;
 }
-.picks-masthead-copy {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: end;
-  padding-top: 42px;
-  min-width: 0;
-}
 .picks-masthead > .picks-eyebrow {
   grid-column: 1;
   grid-row: 1;
-  align-self: start;
-  margin: 0;
-}
-.picks-masthead > .picks-masthead-stats {
-  grid-column: 2;
-  grid-row: 1 / span 2;
   align-self: end;
+  margin: 0 0 12px;
 }
-.picks-masthead > .picks-masthead-note {
+.picks-masthead-copy {
   grid-column: 1;
   grid-row: 2;
   align-self: end;
-  padding: 8px 0 0;
-  margin: 0;
+  min-width: 0;
 }
 .picks-masthead-title {
-  max-width: 12em;
-  margin: 16px 0 20px;
+  max-width: 14em;
+  margin: 0 0 8px;
   font-family: var(--font-display);
-  font-size: clamp(40px, 5.4vw, 76px);
-  font-weight: 500;
-  line-height: 1.08;
-  letter-spacing: -0.035em;
+  font-size: clamp(30px, 3.4vw, 38px);
+  font-weight: 400;
+  line-height: 1.14;
+  letter-spacing: -0.028em;
   text-wrap: balance;
 }
 .picks-masthead-deck {
-  max-width: 39em;
+  max-width: 40em;
   margin: 0;
-  font-size: 16.5px;
-  line-height: 1.82;
+  font-size: 14.5px;
+  line-height: 1.7;
   color: var(--text-2);
+}
+.picks-masthead > .picks-masthead-stats {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: end;
 }
 .picks-masthead-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--border-strong);
-  border-left: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 64%, transparent);
-  border-radius: 0 0 14px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 .picks-stat {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-height: 98px;
-  padding: 16px 18px;
+  gap: 2px;
+  padding: 12px 18px 11px;
   border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+}
+.picks-stat:last-child {
+  border-right: 0;
 }
 .picks-stat-num {
   font-family: var(--font-display);
-  font-size: clamp(30px, 3vw, 42px);
-  font-weight: 500;
-  line-height: 1.05;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   color: var(--text);
 }
 .picks-stat-label {
   font-size: 11.5px;
   line-height: 1.5;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: var(--text-3);
 }
+.picks-masthead > .picks-masthead-note {
+  grid-column: 1;
+  grid-row: 3;
+  align-self: end;
+  margin: 12px 0 0;
+  padding: 0;
+}
 .picks-masthead-note {
-  grid-column: 1 / -1;
-  padding: 11px 16px;
   font-size: 11.5px;
   line-height: 1.6;
   color: var(--text-3);
@@ -5660,31 +5661,36 @@ html.lightbox-open body {
 .picks-feature {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.75fr);
-  gap: 18px;
-  margin: 28px 0 34px;
+  gap: 14px;
+  margin: 22px 0 24px;
 }
 .picks-feature-main {
   display: flex;
   min-width: 0;
 }
 .picks-feature-side {
-  display: grid;
-  grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   min-width: 0;
+}
+/* 侧卡按内容撑高、剩余空间均分；flex-shrink:0 + basis auto 保证外层网格能算出真实高度、永不裁切 */
+.picks-feature-side > .picks-feature-card {
+  flex: 1 0 auto;
 }
 .picks-feature-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 8px;
   min-width: 0;
-  padding: 19px 20px;
+  padding: 15px 17px;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
+  box-shadow: var(--shadow-xs);
   transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
 }
 .picks-feature-card:hover {
@@ -5694,27 +5700,26 @@ html.lightbox-open body {
 }
 .picks-feature-card--lead {
   width: 100%;
-  min-height: 420px;
-  padding: 36px 38px 32px;
+  padding: 24px 26px 22px;
   border-color: transparent;
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   background:
     radial-gradient(circle at 92% 6%, rgba(232, 161, 132, 0.26), transparent 34%),
     linear-gradient(140deg, #1b1714 0%, #211a16 58%, #2a201b 100%);
   color: var(--code-text);
-  box-shadow: 0 18px 46px rgba(20, 20, 19, 0.16);
+  box-shadow: 0 14px 36px rgba(20, 20, 19, 0.16);
 }
 .picks-feature-card--lead:hover {
   border-color: rgba(232, 161, 132, 0.35);
-  box-shadow: 0 22px 54px rgba(20, 20, 19, 0.22);
+  box-shadow: 0 18px 44px rgba(20, 20, 19, 0.22);
 }
 .picks-feature-card--lead::after {
   content: '';
   position: absolute;
   right: -72px;
   bottom: -110px;
-  width: 300px;
-  height: 300px;
+  width: 280px;
+  height: 280px;
   border: 1px solid rgba(255, 253, 248, 0.1);
   border-radius: 50%;
   box-shadow: 0 0 0 28px rgba(255, 253, 248, 0.025), 0 0 0 66px rgba(255, 253, 248, 0.02);
@@ -5732,10 +5737,10 @@ html.lightbox-open body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 6px 9px;
   font-size: 11.5px;
   line-height: 1.5;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: var(--text-3);
 }
 .picks-feature-card--lead .picks-feature-kicker {
@@ -5752,19 +5757,19 @@ html.lightbox-open body {
 .picks-feature-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 600;
-  line-height: 1.38;
-  letter-spacing: -0.015em;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
   text-wrap: pretty;
 }
 .picks-feature-card--lead .picks-feature-title {
-  max-width: 18em;
-  margin: 4px 0 2px;
-  font-size: clamp(28px, 3.15vw, 44px);
+  max-width: 20em;
+  margin: 2px 0 0;
+  font-size: clamp(22px, 2.1vw, 26px);
   font-weight: 500;
-  line-height: 1.24;
-  letter-spacing: -0.025em;
+  line-height: 1.32;
+  letter-spacing: -0.02em;
 }
 .picks-feature-title a:hover {
   color: var(--primary-text);
@@ -5778,41 +5783,41 @@ html.lightbox-open body {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: 12.5px;
-  line-height: 1.68;
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--text-3);
 }
 .picks-feature-card--lead .picks-feature-summary {
   display: block;
-  max-width: 36em;
+  max-width: 40em;
   overflow: visible;
   -webkit-line-clamp: unset;
-  margin-top: 4px;
-  font-size: 15.5px;
-  line-height: 1.8;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.7;
   color: rgba(255, 253, 248, 0.8);
 }
 .picks-feature-points {
   display: grid;
-  gap: 8px;
-  margin: 8px 0 2px;
+  gap: 6px;
+  margin: 6px 0 14px;
   padding: 0;
   list-style: none;
 }
 .picks-feature-points li {
   position: relative;
-  padding-left: 17px;
+  padding-left: 15px;
   font-size: 13px;
-  line-height: 1.72;
+  line-height: 1.65;
   color: rgba(255, 253, 248, 0.75);
 }
 .picks-feature-points li::before {
   content: '';
   position: absolute;
   left: 1px;
-  top: 0.67em;
-  width: 6px;
-  height: 6px;
+  top: 0.66em;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #e8a184;
 }
@@ -5821,19 +5826,19 @@ html.lightbox-open body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
+  gap: 8px 14px;
   margin-top: auto;
-  padding-top: 16px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
 }
 .picks-feature-card--lead .picks-feature-footer {
-  margin-top: 18px;
+  margin-top: auto;
   border-top-color: rgba(255, 253, 248, 0.16);
 }
 .picks-byline {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
   font-size: 12.5px;
   line-height: 1.4;
@@ -5843,7 +5848,7 @@ html.lightbox-open body {
 .picks-byline-text {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 0;
   min-width: 0;
   line-height: 1.35;
 }
@@ -5852,7 +5857,7 @@ html.lightbox-open body {
   max-width: 15em;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 650;
+  font-weight: 600;
 }
 .picks-byline-handle {
   color: var(--text-3);
@@ -5870,14 +5875,14 @@ html.lightbox-open body {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--primary-soft);
   color: var(--primary-text);
   font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1;
 }
 .picks-feature-card--lead .picks-monogram {
@@ -5888,7 +5893,7 @@ html.lightbox-open body {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  gap: 4px 10px;
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--text-3);
@@ -5910,11 +5915,11 @@ html.lightbox-open body {
 .picks-controls {
   display: flex;
   flex-direction: column;
-  gap: 15px;
-  margin-bottom: 30px;
-  padding: 20px 22px;
+  gap: 12px;
+  margin-bottom: 22px;
+  padding: 16px 18px;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-xs);
   scroll-margin-top: 84px;
@@ -5932,7 +5937,7 @@ html.lightbox-open body {
 .picks-search > .icon,
 .picks-search > svg {
   position: absolute;
-  left: 15px;
+  left: 13px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--text-3);
@@ -5940,13 +5945,13 @@ html.lightbox-open body {
 }
 .picks-search input {
   width: 100%;
-  height: 48px;
-  padding: 0 16px 0 44px;
+  height: 42px;
+  padding: 0 14px 0 38px;
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   color: var(--text);
-  font-size: 15px;
+  font-size: 14.5px;
   outline: none;
   transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
 }
@@ -5956,19 +5961,19 @@ html.lightbox-open body {
 .picks-search input:focus {
   border-color: var(--primary);
   background: var(--surface);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent);
 }
 .picks-submit {
-  height: 48px;
-  padding: 0 22px;
-  border-radius: 12px;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: var(--radius-sm);
   flex: 0 0 auto;
 }
 .picks-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 .picks-filters label {
   display: inline-flex;
@@ -5977,24 +5982,31 @@ html.lightbox-open body {
   font-size: 12px;
   color: var(--text-3);
 }
+/* 下拉与站点 .select 同款自绘箭头，高度收到 .input-sm 的 34px */
 .picks-filters select,
 .picks-select {
+  appearance: none;
   width: auto;
-  min-width: 118px;
-  height: 36px;
+  min-width: 112px;
+  height: 34px;
   padding: 0 32px 0 11px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background-color: var(--surface-2);
-  background-position: calc(100% - 16px) 15px, calc(100% - 11px) 15px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%),
+    linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 15px, calc(100% - 12px) 15px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
   color: var(--text-2);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
 }
 .picks-filters select:hover,
 .picks-select:hover {
-  border-color: var(--border-strong);
+  border-color: var(--primary);
   color: var(--text);
 }
 .picks-filters select:focus-visible,
@@ -6010,27 +6022,28 @@ html.lightbox-open body {
 .picks-category-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 6px;
   padding-top: 2px;
 }
 .picks-category-chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 12px;
+  gap: 6px;
+  padding: 5px 11px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: transparent;
   color: var(--text-2);
   font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.25;
+  font-weight: 500;
+  line-height: 1.4;
   text-decoration: none;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 .picks-category-chip:hover {
-  border-color: var(--primary);
-  color: var(--primary-text);
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
 }
 .picks-category-chip span {
   font-size: 11px;
@@ -6038,13 +6051,16 @@ html.lightbox-open body {
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
+/* 激活 chip 沿用站点 .filter-chip 的珊瑚软底 */
 .picks-category-chip.is-active {
-  border-color: var(--primary-deep);
-  background: var(--primary-deep);
-  color: var(--on-primary);
+  border-color: color-mix(in srgb, var(--primary) 32%, var(--border));
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-weight: 600;
 }
 .picks-category-chip.is-active span {
-  color: color-mix(in srgb, var(--on-primary) 78%, transparent);
+  color: var(--primary-text);
+  opacity: 0.75;
 }
 .picks-clear {
   display: inline-flex;
@@ -6061,8 +6077,8 @@ html.lightbox-open body {
 }
 .picks-active-summary {
   margin: 0;
-  padding-top: 2px;
-  font-size: 12px;
+  padding: 0 0 12px;
+  font-size: 12.5px;
   line-height: 1.6;
   color: var(--text-3);
 }
@@ -6071,8 +6087,8 @@ html.lightbox-open body {
 
 .picks-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 282px;
-  gap: 36px;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  gap: 26px;
   align-items: start;
 }
 .picks-main {
@@ -6087,20 +6103,21 @@ html.lightbox-open body {
   min-width: 0;
 }
 .picks-rail-card {
-  padding: 18px 19px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 .picks-rail-title {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
   font-family: var(--font);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
   line-height: 1.5;
   text-transform: uppercase;
   color: var(--text-3);
@@ -6112,44 +6129,44 @@ html.lightbox-open body {
 }
 .picks-tag-cloud .pick-tag:hover {
   border-color: var(--primary);
+  background: var(--primary-soft);
   color: var(--primary-text);
 }
 .picks-author-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 .picks-author-row {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border);
+  margin: 0 -6px;
+  padding: 6px;
+  border-radius: 8px;
   color: var(--text-2);
   text-decoration: none;
+  transition: background 0.13s;
 }
-.picks-author-row:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
+.picks-author-row:hover {
+  background: var(--surface-2);
 }
-.picks-author-row:first-child {
-  padding-top: 2px;
-}
-.picks-author-row:hover .picks-author-meta strong {
+.picks-author-row:hover .picks-author-meta strong,
+.picks-author-row:hover .picks-author-meta .picks-author-name {
   color: var(--primary-text);
 }
 .picks-author-meta {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 0;
   min-width: 0;
   flex: 1;
 }
 .picks-author-meta strong,
 .picks-author-meta .picks-author-name {
   overflow: hidden;
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6158,19 +6175,16 @@ html.lightbox-open body {
 }
 .picks-author-meta span,
 .picks-author-meta .picks-author-sub {
-  font-size: 11px;
-  line-height: 1.45;
+  font-size: 11.5px;
+  line-height: 1.5;
   color: var(--text-3);
 }
-.picks-author-row:hover .picks-author-meta .picks-author-name {
-  color: var(--primary-text);
-}
 .picks-author-row .picks-author-avatar {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   margin: 0;
   flex: 0 0 auto;
-  font-size: 13px;
+  font-size: 12px;
 }
 .picks-author-row > span:last-child:not(.picks-author-meta):not(.picks-monogram) {
   font-size: 11.5px;
@@ -6180,14 +6194,14 @@ html.lightbox-open body {
 }
 .picks-rail-note {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.75;
+  font-size: 12.5px;
+  line-height: 1.65;
   color: var(--text-3);
 }
 .picks-rail-text {
-  margin: 0 0 7px;
-  font-size: 12px;
-  line-height: 1.75;
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  line-height: 1.65;
   color: var(--text-3);
 }
 .picks-rail-text:last-child {
@@ -6198,7 +6212,7 @@ html.lightbox-open body {
   padding-top: 10px;
   border-top: 1px solid var(--border);
   font-size: 11.5px;
-  line-height: 1.72;
+  line-height: 1.7;
   color: var(--text-3);
 }
 
@@ -6206,23 +6220,22 @@ html.lightbox-open body {
 
 .picks-index-head {
   display: flex;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 12px;
-  border-bottom: 2px solid var(--text);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-strong);
 }
 .picks-index-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-family: var(--font);
+  font-size: 15.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
 }
 .picks-index-count {
-  padding-bottom: 3px;
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.5;
   color: var(--text-3);
   white-space: nowrap;
@@ -6231,7 +6244,7 @@ html.lightbox-open body {
 .picks-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 34px;
+  column-gap: 32px;
 }
 .pick-card {
   position: relative;
@@ -6239,7 +6252,7 @@ html.lightbox-open body {
   align-items: flex-start;
   gap: 12px;
   min-width: 0;
-  padding: 23px 0 25px;
+  padding: 18px 0 20px;
   border-bottom: 1px solid var(--border);
 }
 .pick-card::after {
@@ -6288,10 +6301,10 @@ html.lightbox-open body {
   --pick-tone: var(--chart-8);
 }
 .pick-card-num {
-  flex: 0 0 25px;
-  padding-top: 2px;
+  flex: 0 0 22px;
+  padding-top: 3px;
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
@@ -6306,11 +6319,11 @@ html.lightbox-open body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px 9px;
-  margin-bottom: 8px;
-  font-size: 11px;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+  font-size: 11.5px;
   line-height: 1.5;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: var(--text-3);
 }
 .pick-card-kicker-item {
@@ -6327,9 +6340,9 @@ html.lightbox-open body {
   align-items: center;
   gap: 6px;
   color: var(--primary-text);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   line-height: 1.5;
   text-decoration: none;
 }
@@ -6342,12 +6355,12 @@ html.lightbox-open body {
   background: var(--pick-tone, var(--primary));
 }
 .pick-card-title {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   font-family: var(--font-display);
-  font-size: clamp(20px, 1.75vw, 25px);
-  font-weight: 600;
-  line-height: 1.36;
-  letter-spacing: -0.018em;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: -0.012em;
   text-wrap: pretty;
 }
 .pick-card-title a {
@@ -6362,9 +6375,9 @@ html.lightbox-open body {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-  margin: 0 0 11px;
+  margin: 0 0 10px;
   font-size: 13px;
-  line-height: 1.72;
+  line-height: 1.65;
   color: var(--text-2);
 }
 .pick-card-point {
@@ -6372,22 +6385,22 @@ html.lightbox-open body {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   padding-left: 10px;
   border-left: 2px solid var(--pick-tone, var(--primary));
-  font-size: 12px;
-  line-height: 1.68;
+  font-size: 12.5px;
+  line-height: 1.6;
   color: var(--text-3);
 }
 .pick-card-point-label {
   display: inline-block;
-  margin-right: 7px;
+  margin-right: 6px;
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--surface-2);
   color: var(--text-3);
-  font-size: 10px;
-  font-weight: 650;
+  font-size: 10.5px;
+  font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.04em;
   vertical-align: 1px;
@@ -6396,18 +6409,18 @@ html.lightbox-open body {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 .pick-tag {
   display: inline-flex;
   align-items: center;
-  padding: 5px 8px;
+  padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: transparent;
-  color: var(--text-3);
-  font-size: 10.5px;
-  line-height: 1.2;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.6;
   text-decoration: none;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
@@ -6419,7 +6432,7 @@ a.pick-tag:hover {
 .pick-tag-count {
   margin-left: 4px;
   color: var(--text-3);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-variant-numeric: tabular-nums;
 }
 .pick-card-foot {
@@ -6427,7 +6440,7 @@ a.pick-tag:hover {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 6px 12px;
   margin-top: auto;
 }
 .pick-card-author {
@@ -6437,14 +6450,14 @@ a.pick-tag:hover {
   min-width: 0;
   color: var(--text-2);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.4;
   text-decoration: none;
 }
 .pick-card-author .picks-monogram {
-  width: 26px;
-  height: 26px;
-  font-size: 11.5px;
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
 }
 .pick-card-author-name {
   overflow: hidden;
@@ -6468,8 +6481,8 @@ a.pick-tag:hover {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 9px;
-  font-size: 11px;
+  gap: 5px 9px;
+  font-size: 11.5px;
   line-height: 1.5;
   color: var(--text-3);
   white-space: nowrap;
@@ -6478,7 +6491,7 @@ a.pick-tag:hover {
 .pick-card-arrow {
   position: absolute;
   right: 0;
-  top: 23px;
+  top: 18px;
   color: var(--text-3);
   opacity: 0;
   transform: translateX(-4px);
@@ -6494,75 +6507,71 @@ a.pick-tag:hover {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 56px 22px;
+  gap: 6px;
+  padding: 48px 22px;
   border: 1px dashed var(--border-strong);
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: var(--surface);
   text-align: center;
 }
-.picks-empty h3 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 600;
-}
+.picks-empty h3,
 .picks-empty-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.3;
+  font-family: var(--font);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
 }
 .picks-empty p {
   max-width: 30em;
   margin: 0 0 8px;
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: 13.5px;
+  line-height: 1.6;
   color: var(--text-3);
 }
 .picks-empty-desc {
   margin: 0 0 8px;
 }
+/* 分页与站点 .pagination / .page-btn 同款 */
 .picks-pagination {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  margin: 30px 0 0;
+  gap: 4px;
+  margin: 22px 0 0;
 }
 .picks-page-link,
 .picks-page-num {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 36px;
-  height: 36px;
-  padding: 0 13px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text-2);
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1;
   text-decoration: none;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
 }
 .picks-page-link:hover,
 .picks-page-num:hover {
-  border-color: var(--border-strong);
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
 }
 .picks-page-num.is-active {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--bg);
+  border-color: var(--primary-deep);
+  background: var(--primary-deep);
+  color: var(--on-primary);
 }
 .picks-page-link.is-disabled {
-  opacity: 0.36;
+  opacity: 0.4;
   pointer-events: none;
 }
 .picks-page-ellipsis {
@@ -6592,18 +6601,17 @@ a.pick-tag:hover {
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  max-width: 1120px;
-  margin: 0 auto 30px;
-  padding-bottom: 17px;
+  margin: 0 0 18px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
 .picks-back {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   color: var(--text-2);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.5;
   text-decoration: none;
 }
@@ -6614,22 +6622,22 @@ a.pick-tag:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 .picks-tool-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 11px;
+  height: 32px;
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text-2);
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
@@ -6649,10 +6657,8 @@ a.pick-tag:hover {
 .picks-detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 296px;
-  gap: 52px;
+  gap: 48px;
   align-items: start;
-  max-width: 1120px;
-  margin: 0 auto;
 }
 .picks-article {
   min-width: 0;
@@ -6661,10 +6667,10 @@ a.pick-tag:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
-  margin-bottom: 23px;
+  gap: 6px;
+  margin-bottom: 14px;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 .picks-breadcrumb a {
@@ -6678,22 +6684,26 @@ a.pick-tag:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
-  margin-bottom: 17px;
+  gap: 8px;
+  margin-bottom: 10px;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   line-height: 1.5;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
 }
+/* 分类 chip 与帖子页 .cat-chip 同款：米灰底 + 彩点 */
 .picks-kicker .picks-cat {
-  padding: 5px 10px;
+  height: 22px;
+  padding: 0 9px;
   border-radius: 999px;
-  background: var(--primary-soft);
-  color: var(--primary-text);
-  letter-spacing: 0.04em;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 .picks-title {
-  margin: 0 0 18px;
+  margin: 0 0 14px;
   font-family: var(--font-display);
   font-size: clamp(27px, 3.8vw, 40px);
   font-weight: 400;
@@ -6703,18 +6713,18 @@ a.pick-tag:hover {
   color: var(--text);
 }
 .picks-deck {
-  max-width: 43em;
-  margin: 0 0 23px;
+  max-width: 44em;
+  margin: 0 0 16px;
   color: var(--text-2);
-  font-size: 17.5px;
-  line-height: 1.8;
+  font-size: 16px;
+  line-height: 1.7;
 }
 .picks-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 18px;
-  padding: 15px 0 21px;
+  gap: 8px 16px;
+  padding: 0 0 14px;
   border-bottom: 1px solid var(--border);
   color: var(--text-3);
   font-size: 12.5px;
@@ -6722,7 +6732,7 @@ a.pick-tag:hover {
 }
 .picks-meta .picks-byline {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 .picks-meta-item {
   display: inline-flex;
@@ -6736,24 +6746,24 @@ a.pick-tag:hover {
 
 .picks-tldr {
   position: relative;
-  margin: 28px 0 34px;
-  padding: 25px 27px 24px;
+  margin: 22px 0 26px;
+  padding: 18px 20px;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
-  border-radius: 16px;
+  border-radius: var(--radius);
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--primary-soft) 82%, var(--surface)), var(--surface));
 }
 .picks-tldr::before {
   content: '“';
   position: absolute;
-  right: 21px;
-  top: -1px;
+  right: 18px;
+  top: -4px;
   font-family: var(--font-display);
-  font-size: 104px;
+  font-size: 84px;
   line-height: 1;
   color: var(--primary);
-  opacity: 0.16;
+  opacity: 0.14;
   pointer-events: none;
 }
 .picks-tldr > * {
@@ -6763,46 +6773,40 @@ a.pick-tag:hover {
 .picks-tldr-label {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  margin-bottom: 11px;
+  gap: 6px;
+  margin-bottom: 10px;
   color: var(--primary-text);
   font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   line-height: 1.5;
   text-transform: uppercase;
 }
-.picks-tldr-text {
-  max-width: 42em;
-  margin: 0 0 16px;
-  color: var(--text);
-  font-family: var(--font-display);
-  font-size: 18.5px;
-  font-weight: 500;
-  line-height: 1.74;
-}
+/* 小节标题自带分隔线；第一节紧贴标签不画线 */
 .picks-tldr-sub {
-  margin: 18px 0 10px;
-  padding: 0;
+  margin: 14px 0 8px;
+  padding: 14px 0 0;
   border: 0;
-  color: var(--primary-text);
+  border-top: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+  color: var(--text-3);
   font-family: var(--font);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.5;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .picks-tldr-sub:first-of-type {
-  margin-top: 15px;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 .picks-keypoints {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 6px;
   margin: 0;
-  padding: 16px 0 0;
-  border-top: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+  padding: 0;
   list-style: none;
 }
 .picks-takeaways li::before {
@@ -6812,87 +6816,89 @@ a.pick-tag:hover {
 }
 .picks-keypoints li {
   position: relative;
-  padding-left: 19px;
+  padding-left: 17px;
   color: var(--text-2);
   font-size: 13.5px;
-  line-height: 1.75;
+  line-height: 1.65;
 }
 .picks-keypoints li::before {
   content: '';
   position: absolute;
   left: 2px;
-  top: 0.68em;
-  width: 6px;
-  height: 6px;
+  top: 0.64em;
+  width: 5px;
+  height: 5px;
   border-radius: 1px;
   background: var(--primary-deep);
   transform: rotate(45deg);
 }
 .picks-mobile-toc {
   display: none;
-  margin: 0 0 22px;
-  padding: 13px 16px;
+  margin: 0 0 20px;
+  padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 .picks-mobile-toc summary {
   cursor: pointer;
   color: var(--text);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.5;
 }
 .picks-mobile-toc .picks-toc-list {
   max-height: none;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 /* ------------------------------------------------------------------ 详情：正文排版 */
 
 .picks-prose {
   color: var(--text-2);
-  font-size: 17px;
-  line-height: 1.92;
+  font-size: 16.5px;
+  line-height: 1.82;
   overflow-wrap: anywhere;
 }
 .picks-detail[data-reader-size='sm'] .picks-prose {
-  font-size: 15.5px;
-  line-height: 1.84;
+  font-size: 15px;
+  line-height: 1.75;
 }
 .picks-detail[data-reader-size='lg'] .picks-prose {
-  font-size: 19px;
-  line-height: 1.96;
+  font-size: 18px;
+  line-height: 1.9;
 }
 .picks-prose > :first-child {
   margin-top: 0;
 }
 .picks-prose h2 {
-  margin: 2.25em 0 0.72em;
-  padding-top: 0.58em;
+  margin: 2.1em 0 0.65em;
+  padding-top: 0.6em;
   border-top: 1px solid var(--border);
   color: var(--text);
   font-family: var(--font-display);
-  font-size: clamp(24px, 2.3vw, 32px);
-  font-weight: 600;
-  line-height: 1.36;
-  letter-spacing: -0.018em;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
   scroll-margin-top: 88px;
 }
 .picks-prose h3 {
-  margin: 1.9em 0 0.58em;
+  margin: 1.8em 0 0.5em;
   color: var(--text);
-  font-size: 19.5px;
-  font-weight: 700;
-  line-height: 1.5;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
   scroll-margin-top: 88px;
 }
 .picks-prose h4 {
   margin: 1.6em 0 0.5em;
   color: var(--text);
   font-size: 16.5px;
-  font-weight: 700;
-  line-height: 1.55;
+  font-weight: 600;
+  line-height: 1.5;
 }
 .picks-prose h2 a,
 .picks-prose h3 a,
@@ -6906,12 +6912,12 @@ a.pick-tag:hover {
   color: var(--primary-text);
 }
 .picks-prose p {
-  margin: 0 0 1.25em;
+  margin: 0 0 1.2em;
 }
 .picks-prose strong,
 .picks-prose b {
   color: var(--text);
-  font-weight: 700;
+  font-weight: 600;
 }
 .picks-prose a {
   color: var(--primary-text);
@@ -6924,27 +6930,25 @@ a.pick-tag:hover {
 }
 .picks-prose ul,
 .picks-prose ol {
-  margin: 0 0 1.45em;
-  padding-left: 1.45em;
+  margin: 0 0 1.4em;
+  padding-left: 1.5em;
 }
 .picks-prose li {
-  margin: 0.42em 0;
-  padding-left: 0.22em;
+  margin: 0.35em 0;
+  padding-left: 0.2em;
 }
 .picks-prose li::marker {
   color: var(--primary-deep);
-  font-weight: 650;
+  font-weight: 600;
 }
 .picks-prose blockquote {
-  margin: 1.65em 0;
-  padding: 18px 22px;
+  margin: 1.5em 0;
+  padding: 12px 18px;
   border-left: 3px solid var(--primary);
-  border-radius: 0 12px 12px 0;
+  border-radius: 0 10px 10px 0;
   background: var(--surface-2);
   color: var(--text);
-  font-family: var(--font-display);
-  font-size: 1.08em;
-  line-height: 1.78;
+  line-height: 1.75;
 }
 .picks-prose blockquote p:last-child {
   margin-bottom: 0;
@@ -6953,18 +6957,18 @@ a.pick-tag:hover {
   display: block;
   max-width: 100%;
   height: auto;
-  margin: 1.7em auto;
+  margin: 1.5em auto;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 10px;
   box-shadow: var(--shadow-sm);
 }
 .picks-prose figure {
-  margin: 1.8em 0;
+  margin: 1.6em 0;
 }
 .picks-prose figcaption {
-  margin-top: 8px;
+  margin-top: 6px;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.6;
   text-align: center;
 }
@@ -6977,10 +6981,10 @@ a.pick-tag:hover {
   font-size: 0.86em;
 }
 .picks-prose pre {
-  margin: 1.5em 0;
-  padding: 18px 20px;
+  margin: 1.4em 0;
+  padding: 16px 18px;
   overflow-x: auto;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--code-bg);
   color: var(--code-text);
   line-height: 1.65;
@@ -6996,7 +7000,7 @@ a.pick-tag:hover {
 .picks-prose table {
   display: block;
   max-width: 100%;
-  margin: 1.6em 0;
+  margin: 1.5em 0;
   overflow-x: auto;
   border-collapse: collapse;
   font-size: 13.5px;
@@ -7005,7 +7009,7 @@ a.pick-tag:hover {
 .picks-prose th,
 .picks-prose td {
   min-width: 112px;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
@@ -7013,28 +7017,28 @@ a.pick-tag:hover {
 .picks-prose th {
   background: var(--surface-2);
   color: var(--text);
-  font-weight: 700;
+  font-weight: 600;
 }
 .picks-prose hr {
-  margin: 2.2em 0;
+  margin: 2em 0;
   border: 0;
   border-top: 1px solid var(--border);
 }
 .picks-original {
-  margin: 32px 0;
+  margin: 28px 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 .picks-original summary {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 15px 19px;
+  padding: 13px 16px;
   color: var(--text);
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.5;
   cursor: pointer;
   list-style: none;
@@ -7047,13 +7051,13 @@ a.pick-tag:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 19px;
-  height: 19px;
+  width: 18px;
+  height: 18px;
   flex: 0 0 auto;
   border-radius: 50%;
   background: var(--surface-3);
   color: var(--text-2);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
 }
 .picks-original[open] summary::before {
@@ -7061,25 +7065,28 @@ a.pick-tag:hover {
 }
 .picks-original-text {
   max-height: 540px;
-  padding: 17px 21px 22px;
+  padding: 14px 16px 18px;
   overflow: auto;
   border-top: 1px solid var(--border);
   color: var(--text-2);
   font-family: var(--font);
   font-size: 14px;
-  line-height: 1.82;
+  line-height: 1.75;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.picks-original-hint {
+  margin: 0;
 }
 .picks-detail-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  margin: 22px 0 0;
+  gap: 6px;
+  margin: 18px 0 0;
 }
 .picks-detail-tags .pick-tag {
-  padding: 6px 10px;
-  font-size: 11.5px;
+  padding: 2px 9px;
+  font-size: 12px;
 }
 
 /* ------------------------------------------------------------------ 详情：来源卡与侧栏 */
@@ -7088,57 +7095,57 @@ a.pick-tag:hover {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 13px;
-  margin: 34px 0 0;
-  padding: 25px 27px;
+  gap: 12px;
+  margin: 28px 0 0;
+  padding: 18px 20px;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius);
   background:
-    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--primary-soft) 72%, transparent), transparent 44%),
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--primary-soft) 60%, transparent), transparent 44%),
     var(--surface);
 }
 .picks-source-card .picks-byline {
   color: var(--text);
-  font-weight: 700;
+  font-weight: 600;
 }
 .picks-source-card .picks-monogram {
-  width: 42px;
-  height: 42px;
-  font-size: 18px;
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
 }
 .picks-source-head {
   display: flex;
   align-items: flex-start;
-  gap: 13px;
+  gap: 12px;
 }
 .picks-source-card .picks-author-avatar {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   margin: 0;
   flex: 0 0 auto;
-  font-size: 19px;
+  font-size: 17px;
 }
 .picks-source-who {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 .picks-source-name {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px 7px;
+  gap: 4px 6px;
   color: var(--text);
-  font-size: 14px;
+  font-size: 14.5px;
   line-height: 1.5;
 }
 .picks-source-name strong {
-  font-weight: 700;
+  font-weight: 600;
 }
 .picks-source-handle {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 .picks-source-followers {
@@ -7166,14 +7173,14 @@ a.pick-tag:hover {
   margin: 0;
   color: var(--text-2);
   font-size: 13px;
-  line-height: 1.75;
+  line-height: 1.7;
 }
 .picks-source-card .picks-source-note {
-  padding-top: 13px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
   color: var(--text-3);
   font-size: 11.5px;
-  line-height: 1.75;
+  line-height: 1.7;
 }
 .picks-source-actions {
   display: flex;
@@ -7186,14 +7193,14 @@ a.pick-tag:hover {
   justify-content: center;
   gap: 6px;
   width: fit-content;
-  min-height: 36px;
-  padding: 0 14px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.4;
   text-decoration: none;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
@@ -7213,33 +7220,47 @@ a.pick-tag:hover {
   flex-direction: column;
   gap: 16px;
 }
+/* 侧栏卡与首页 .side-card 同规格：padding 14/16、radius 12、shadow-xs */
 .picks-author-card,
 .picks-toc,
 .picks-detail-rail .picks-rail-card {
-  padding: 21px 22px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
+/* 作者卡：头像与姓名横排（同首页 .side-author-head），简介 / 链接整行 */
 .picks-author-card {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 11px;
+  row-gap: 8px;
+  align-items: center;
 }
 .picks-author-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
-  margin-bottom: 2px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: var(--primary-soft);
   color: var(--primary-text);
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1;
+}
+.picks-author-card .picks-author-avatar {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+}
+.picks-author-card-who {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
 }
 .picks-author-card strong,
 .picks-author-card h2,
@@ -7247,35 +7268,60 @@ a.pick-tag:hover {
   margin: 0;
   color: var(--text);
   font-family: var(--font);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.45;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.picks-author-card-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.picks-author-handle {
+  margin-top: 1px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.5;
 }
 .picks-author-card a {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.5;
   text-decoration: none;
 }
 .picks-author-card a:hover {
   color: var(--primary-text);
 }
+.picks-author-card .picks-author-link {
+  grid-column: 1 / -1;
+  justify-self: start;
+  color: var(--primary-text);
+  font-weight: 600;
+}
 .picks-author-bio {
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--text-2);
-  font-size: 12px;
-  line-height: 1.7;
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 .picks-author-card .btn,
 .picks-author-card .picks-tool-btn {
+  grid-column: 1 / -1;
   align-self: flex-start;
+  justify-self: start;
   margin-top: 4px;
 }
 .picks-toc-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  max-height: 51vh;
+  gap: 1px;
+  max-height: 52vh;
   margin: 0;
   padding: 0;
   overflow: auto;
@@ -7284,12 +7330,12 @@ a.pick-tag:hover {
 }
 .picks-toc-link {
   display: block;
-  padding: 7px 9px 7px 12px;
+  padding: 5px 8px 5px 10px;
   border-left: 2px solid transparent;
-  border-radius: 0 7px 7px 0;
+  border-radius: 0 6px 6px 0;
   color: var(--text-2);
   font-size: 12.5px;
-  line-height: 1.58;
+  line-height: 1.5;
   text-decoration: none;
   transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
@@ -7300,7 +7346,7 @@ a.pick-tag:hover {
   color: var(--primary-text);
 }
 .picks-toc-link.is-sub {
-  padding-left: 23px;
+  padding-left: 21px;
   color: var(--text-3);
   font-size: 12px;
 }
@@ -7310,24 +7356,23 @@ a.pick-tag:hover {
 .picks-prevnext {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  max-width: 1120px;
-  margin: 54px auto 0;
+  gap: 12px;
+  margin: 36px 0 0;
 }
 .picks-navcard {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding: 20px 22px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: var(--surface);
   text-decoration: none;
   transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
 }
 .picks-navcard:hover {
-  border-color: var(--primary);
+  border-color: var(--border-strong);
   box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
@@ -7335,8 +7380,8 @@ a.pick-tag:hover {
 .picks-navcard .picks-nav-label {
   color: var(--text-3);
   font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.1em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   line-height: 1.5;
   text-transform: uppercase;
 }
@@ -7345,10 +7390,13 @@ a.pick-tag:hover {
 .picks-navcard-title {
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 600;
-  line-height: 1.42;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.45;
   letter-spacing: -0.01em;
+}
+.picks-navcard:hover .picks-navcard-title {
+  color: var(--primary-text);
 }
 .picks-navcard-label {
   display: inline-flex;
@@ -7356,7 +7404,7 @@ a.pick-tag:hover {
   gap: 5px;
   color: var(--text-3);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.08em;
   line-height: 1.5;
 }
@@ -7366,84 +7414,79 @@ a.pick-tag:hover {
   font-size: 11.5px;
   line-height: 1.5;
 }
-.picks-navcard.is-next {
+/* 视图输出的是 BEM 修饰符 --next；保留 .is-next 以兼容旧标记 */
+.picks-navcard.is-next,
+.picks-navcard--next {
   text-align: right;
 }
-.picks-navcard.is-next .picks-navcard-label {
+.picks-navcard.is-next .picks-navcard-label,
+.picks-navcard--next .picks-navcard-label {
   justify-content: flex-end;
 }
 .picks-related {
-  max-width: 1120px;
-  margin: 46px auto 0;
+  margin: 32px 0 0;
 }
 .picks-related-head {
   display: flex;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 12px;
-  border-bottom: 2px solid var(--text);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-strong);
 }
-.picks-related-head h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-}
+.picks-related-head h2,
 .picks-related-heading {
-  margin: 0 0 0;
-  padding-bottom: 12px;
-  border-bottom: 2px solid var(--text);
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-strong);
+  font-family: var(--font);
+  font-size: 15.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
 }
 .picks-related-head a {
   padding-bottom: 3px;
   color: var(--primary-text);
   font-size: 12.5px;
-  font-weight: 650;
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
 }
 .picks-related-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 18px;
+  gap: 12px;
+  margin-top: 14px;
 }
 .picks-related-card {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 7px;
   min-width: 0;
-  padding: 20px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
   transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
 }
 .picks-related-card:hover {
-  border-color: var(--primary);
+  border-color: var(--border-strong);
   box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
 .picks-related-card .picks-cat {
-  font-size: 11px;
+  font-size: 11.5px;
 }
 .picks-related-kicker {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px 8px;
+  gap: 4px 7px;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.5;
 }
 .picks-related-kicker > span:not(.picks-cat) {
@@ -7460,10 +7503,10 @@ a.pick-tag:hover {
   margin: 0;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 18.5px;
-  font-weight: 600;
-  line-height: 1.45;
-  letter-spacing: -0.012em;
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
 }
 .picks-related-card:hover .picks-related-title,
 .picks-related-card:hover h3 {
@@ -7483,31 +7526,31 @@ a.pick-tag:hover {
   -webkit-line-clamp: 2;
   margin: 0;
   color: var(--text-3);
-  font-size: 12px;
-  line-height: 1.68;
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 .picks-related-card .picks-card-meta,
 .picks-related-card .picks-statline {
   margin-top: auto;
-  padding-top: 5px;
+  padding-top: 4px;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 11.5px;
 }
 .picks-related-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 5px 8px;
   margin-top: auto;
-  padding-top: 5px;
+  padding-top: 4px;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.5;
 }
 .picks-related-meta .picks-monogram {
-  width: 24px;
-  height: 24px;
-  font-size: 10.5px;
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
 }
 .picks-related-author {
   max-width: 10em;
@@ -7534,9 +7577,9 @@ a.pick-tag:hover {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 7px 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--border);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 .picks-snapshot-row:last-child {
@@ -7552,7 +7595,7 @@ a.pick-tag:hover {
 .picks-snapshot-row dd {
   margin: 0;
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -7561,26 +7604,37 @@ a.pick-tag:hover {
 
 @media (max-width: 1100px) {
   .picks-detail-grid {
-    gap: 34px;
+    gap: 32px;
     grid-template-columns: minmax(0, 1fr) 272px;
   }
   .picks-layout {
-    gap: 28px;
-    grid-template-columns: minmax(0, 1fr) 254px;
+    gap: 24px;
+    grid-template-columns: minmax(0, 1fr) 260px;
   }
   .picks-list {
     column-gap: 26px;
   }
-  .pick-card-title {
-    font-size: 22px;
+  /* 中等宽度下首推区改为单列：主卡通栏，三张侧卡并排 */
+  .picks-feature {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .picks-feature-side {
+    flex-direction: row;
+  }
+  .picks-feature-side > .picks-feature-card {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .picks-feature-side .picks-feature-summary {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
   }
 }
 
 @media (max-width: 960px) {
   .picks-masthead {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px 28px;
-    padding-top: 16px;
+    column-gap: 0;
   }
   .picks-masthead > .picks-eyebrow,
   .picks-masthead > .picks-masthead-copy,
@@ -7590,32 +7644,8 @@ a.pick-tag:hover {
     grid-row: auto;
     align-self: auto;
   }
-  .picks-masthead > .picks-masthead-copy {
-    padding-top: 0;
-  }
-  .picks-masthead > .picks-masthead-note {
-    padding-top: 0;
-  }
-  .picks-masthead-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .picks-stat {
-    min-height: 88px;
-    padding: 13px 15px;
-  }
-  .picks-feature {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .picks-feature-card--lead {
-    min-height: 340px;
-  }
-  .picks-feature-side {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: none;
-  }
-  .picks-feature-side .picks-feature-summary {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
+  .picks-masthead > .picks-masthead-stats {
+    margin-top: 16px;
   }
   .picks-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -7636,12 +7666,12 @@ a.pick-tag:hover {
   .picks-mobile-toc {
     display: block;
   }
+  .picks-toolbar,
   .picks-prevnext,
   .picks-related {
     max-width: 760px;
-  }
-  .picks-toolbar {
-    max-width: 760px;
+    margin-left: auto;
+    margin-right: auto;
   }
 }
 
@@ -7651,69 +7681,66 @@ a.pick-tag:hover {
     padding: 0 15px;
   }
   .picks-masthead {
-    padding-bottom: 30px;
+    padding-bottom: 18px;
   }
   .picks-masthead-title {
-    margin: 12px 0 15px;
-    font-size: clamp(36px, 11vw, 52px);
-    line-height: 1.12;
+    margin: 0 0 6px;
+    font-size: clamp(28px, 8.4vw, 34px);
+    line-height: 1.16;
   }
   .picks-masthead-deck {
-    font-size: 14.5px;
-    line-height: 1.78;
-  }
-  .picks-masthead-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    font-size: 14px;
+    line-height: 1.7;
   }
   .picks-stat {
-    min-height: 78px;
-    padding: 12px 14px;
+    padding: 10px 12px;
   }
   .picks-stat-num {
-    font-size: 31px;
+    font-size: 22px;
   }
   .picks-feature {
-    margin: 22px 0 26px;
+    margin: 18px 0 20px;
   }
   .picks-feature-card--lead {
-    min-height: 0;
-    padding: 25px 22px 23px;
-    border-radius: 17px;
+    padding: 20px 18px 18px;
+    border-radius: 14px;
   }
   .picks-feature-card--lead .picks-feature-title {
-    font-size: clamp(26px, 7.6vw, 34px);
+    font-size: 21px;
   }
   .picks-feature-card--lead .picks-feature-summary {
-    font-size: 14px;
-    line-height: 1.76;
+    font-size: 13.5px;
+    line-height: 1.65;
   }
   .picks-feature-points li {
     font-size: 12.5px;
   }
   .picks-feature-side {
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+  }
+  .picks-feature-side > .picks-feature-card {
+    flex: 1 0 auto;
   }
   .picks-feature-side .picks-feature-card {
-    padding: 17px 18px;
+    padding: 14px 16px;
   }
   .picks-controls {
-    padding: 16px;
-    border-radius: 16px;
-    margin-bottom: 24px;
+    padding: 14px;
+    margin-bottom: 18px;
   }
   .picks-search-row {
     flex-direction: column;
     align-items: stretch;
   }
   .picks-search input {
-    height: 46px;
+    height: 40px;
   }
   .picks-submit {
     width: 100%;
-    height: 42px;
+    height: 38px;
   }
   .picks-filters label {
-    flex: 1 1 calc(50% - 5px);
+    flex: 1 1 calc(50% - 4px);
     align-items: stretch;
     flex-direction: column;
     gap: 4px;
@@ -7726,8 +7753,8 @@ a.pick-tag:hover {
   .picks-category-row {
     flex-wrap: nowrap;
     overflow-x: auto;
-    margin: 0 -16px;
-    padding: 2px 16px 6px;
+    margin: 0 -14px;
+    padding: 2px 14px 4px;
     scrollbar-width: thin;
   }
   .picks-category-chip {
@@ -7739,20 +7766,17 @@ a.pick-tag:hover {
   .picks-list {
     grid-template-columns: minmax(0, 1fr);
   }
-  .picks-index-title {
-    font-size: 25px;
-  }
   .pick-card {
-    gap: 9px;
-    padding: 19px 0 22px;
+    gap: 10px;
+    padding: 16px 0 18px;
   }
   .pick-card-num {
-    flex-basis: 23px;
-    font-size: 13px;
+    flex-basis: 22px;
+    font-size: 12.5px;
   }
   .pick-card-title {
-    font-size: 22px;
-    line-height: 1.38;
+    font-size: 17.5px;
+    line-height: 1.45;
   }
   .pick-card-summary {
     -webkit-line-clamp: 4;
@@ -7765,87 +7789,85 @@ a.pick-tag:hover {
     grid-template-columns: minmax(0, 1fr);
   }
   .picks-pagination {
-    margin-top: 24px;
+    margin-top: 18px;
   }
   .picks-progress {
     height: 2px;
   }
   .picks-toolbar {
-    margin-bottom: 22px;
-    padding-bottom: 13px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
   }
   .picks-tools {
     width: 100%;
   }
   .picks-tool-btn {
-    height: 32px;
+    height: 30px;
     padding: 0 9px;
-    font-size: 11.5px;
+    font-size: 12px;
   }
   .picks-breadcrumb {
-    margin-bottom: 17px;
+    margin-bottom: 12px;
+  }
+  .picks-title {
+    font-size: clamp(24px, 6.6vw, 30px);
   }
   .picks-deck {
-    margin-bottom: 18px;
-    font-size: 15.5px;
-    line-height: 1.78;
+    margin-bottom: 14px;
+    font-size: 15px;
+    line-height: 1.7;
   }
   .picks-meta {
-    gap: 9px 14px;
-    padding: 13px 0 17px;
+    gap: 8px 12px;
+    padding-bottom: 12px;
     font-size: 12px;
   }
   .picks-tldr {
-    margin: 23px 0 27px;
-    padding: 20px 19px 19px;
-    border-radius: 14px;
-  }
-  .picks-tldr-text {
-    font-size: 17px;
-    line-height: 1.7;
+    margin: 18px 0 22px;
+    padding: 16px 15px;
   }
   .picks-keypoints li {
     font-size: 13px;
-    line-height: 1.72;
+    line-height: 1.65;
   }
   .picks-prose {
     font-size: 16px;
-    line-height: 1.88;
+    line-height: 1.8;
   }
   .picks-detail[data-reader-size='sm'] .picks-prose {
-    font-size: 14.8px;
+    font-size: 14.5px;
   }
   .picks-detail[data-reader-size='lg'] .picks-prose {
-    font-size: 17.8px;
+    font-size: 17.5px;
   }
   .picks-prose h2 {
-    margin-top: 2em;
-    font-size: 25px;
+    margin-top: 1.9em;
+    font-size: 23px;
   }
   .picks-prose h3 {
-    font-size: 18px;
+    font-size: 19px;
   }
   .picks-prose blockquote {
-    padding: 15px 16px;
-    font-size: 1.04em;
+    padding: 12px 14px;
   }
   .picks-source-card {
-    padding: 20px 18px;
-    border-radius: 16px;
+    padding: 16px 15px;
   }
   .picks-prevnext {
     grid-template-columns: minmax(0, 1fr);
-    gap: 11px;
-    margin-top: 38px;
+    gap: 10px;
+    margin-top: 28px;
   }
-  .picks-navcard.is-next {
+  .picks-navcard.is-next,
+  .picks-navcard--next {
     text-align: left;
   }
-  .picks-related {
-    margin-top: 36px;
+  .picks-navcard.is-next .picks-navcard-label,
+  .picks-navcard--next .picks-navcard-label {
+    justify-content: flex-start;
   }
-  .picks-related-head h2 {
-    font-size: 25px;
+  .picks-related {
+    margin-top: 28px;
   }
   .picks-related-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -7853,9 +7875,6 @@ a.pick-tag:hover {
 }
 
 @media (max-width: 400px) {
-  .picks-masthead-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .picks-tool-btn {
     padding: 0 8px;
   }

@@ -70,6 +70,20 @@ function mergeUnique(...lists) {
   return out;
 }
 
+/**
+ * 原帖里的相对路径图片（如 `![](./chart.png)`）在采集页会被解析成采集站域名下的地址，
+ * 并不是真实配图：还原为原帖写法（<code>./chart.png</code>），不外链采集站的资源。
+ */
+const SOURCE_SITE_IMAGE_RE = /<img\b[^>]*\ssrc="https:\/\/dollardance\.app(\/[^"\s>]*)?"[^>]*>/gi;
+let sourceSiteImages = 0;
+
+function restoreSourceSiteImages(html) {
+  return html.replace(SOURCE_SITE_IMAGE_RE, (_match, path) => {
+    sourceSiteImages += 1;
+    return path ? `<code>.${path}</code>` : '';
+  });
+}
+
 const raw = JSON.parse(readFileSync(RAW_PATH, 'utf8'));
 if (!raw || !Array.isArray(raw.items)) fail('原始快照缺少 items[]');
 
@@ -118,7 +132,7 @@ for (const entry of raw.items) {
   const formatLabelValue = s(list.format || detail.format?.label || formatCode);
 
   const title = s(list.title) || s(detail.title) || s(loader.titleZh);
-  const readingHtml = s(readingRaw.html) || s(loader.renderedReadingHtml);
+  const readingHtml = restoreSourceSiteImages(s(readingRaw.html) || s(loader.renderedReadingHtml));
   const originalText = s(originalRaw.text) || s(loader.originalText);
   const authorName = s(list.authorName) || s(authorRaw.displayName) || s(loader.author?.displayName);
   if (!title || !authorName || !readingHtml) {
@@ -172,7 +186,6 @@ for (const entry of raw.items) {
     tweetId: s(list.tweetId) || s(detail.tweetId) || s(loader.tweetId),
     slug,
     sourceUrl: safeHttpsUrl(list.originalPostUrl || detail.originalPostUrl || loader.sourceUrl),
-    pageUrl: safeHttpsUrl(list.detailUrl || detail.url || detail.canonicalUrl) || `https://dollardance.app/picks/${slug}`,
     language: languageCode,
     contentFormat: formatCode,
     category: categoryCode,
@@ -218,7 +231,6 @@ if (picks.length !== EXPECTED_TOTAL) {
 if (picks.length === 0) fail('没有可写入的 picks');
 
 const meta = {
-  source: s(raw.sourceUrl, 'https://dollardance.app/picks'),
   scrapedAt: s(raw.scrapedAt),
   total: picks.length,
   categoryLabels: Object.fromEntries(Object.entries(categoryLabels).sort(([a], [b]) => a.localeCompare(b))),
@@ -246,3 +258,4 @@ console.log(`  categories: ${JSON.stringify(catCount)}`);
 console.log(`  languages: ${JSON.stringify(langCount)}`);
 console.log(`  formats: ${JSON.stringify(formatCount)}`);
 console.log(`  quality: originalText missing=${originalEmpty}, readingHtml missing=${readingEmpty}, toc empty=${tocEmpty}`);
+console.log(`  source-site images restored: ${sourceSiteImages}`);

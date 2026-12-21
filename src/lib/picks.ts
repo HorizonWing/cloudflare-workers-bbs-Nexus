@@ -47,7 +47,6 @@ export interface PickItem {
   tweetId: string;
   slug: string;
   sourceUrl: string;
-  pageUrl: string;
   language: PickLanguage;
   contentFormat: PickFormat;
   category: string;
@@ -277,7 +276,6 @@ function normalizePick(raw: Record<string, unknown>): PickItem {
     tweetId: asString(raw.tweetId).trim(),
     slug,
     sourceUrl: asString(raw.sourceUrl).trim(),
-    pageUrl: asString(raw.pageUrl).trim(),
     language,
     contentFormat,
     category,
@@ -352,6 +350,56 @@ export function getPickBySlug(slug: string): PickItem | null {
   const key = (slug || '').trim();
   if (!key) return null;
   return sortedPicks().find((pick) => pick.slug === key) ?? null;
+}
+
+/* ------------------------------------------------------------------ 索引门禁（SEO） */
+
+/**
+ * 详情页索引门禁：决定哪些精选页允许被搜索引擎索引并进入 sitemap。
+ * 规则、首批名单与扩批方法见 docs/picks-seo-indexing.md。
+ *   - thin：精读正文字数 < PICK_INDEX_MIN_CHARS → noindex,follow，不进 sitemap
+ *   - batch-pending：过字数门禁但不在首批名单 → noindex,follow，不进 sitemap（样本 gate 通过后扩批）
+ *   - index：过字数门禁且在首批名单 → 可索引，进 sitemap
+ * 字数下限是 engineering_added 的操作化建议值（非来源阈值）。首批名单按「落地页热读位里过门禁的
+ * 5 篇 + 每个分类过门禁里排最前的 1 篇 + 长帖串联形式 1 篇」选出，覆盖 6 个分类 / 中英双语 / 3 种形式。
+ */
+export const PICK_INDEX_MIN_CHARS = 1500;
+
+/**
+ * 首批可索引样本（10 篇）。样本 gate 通过（见 docs/picks-seo-indexing.md §4）后改成 null，
+ * 即对全部过字数门禁的精选开放索引。
+ */
+export const PICK_INDEX_BATCH: ReadonlySet<string> | null = new Set<string>([
+  // 落地页「编辑热读」位里过门禁的 5 篇（已是站内入口）
+  'lievancool-affiliate-site-google-ads-6-steps-25495390',
+  'ethanplusai-14336263',
+  'tibo_maker-saas-growth-playbook-0-to-200k-mrr-07159730',
+  'addyosmani-96353512',
+  'addyosmani-04760171',
+  // 每个分类过门禁里排最前的 1 篇
+  'axu_ai-saas-template-117k-recap-07922803',
+  'lievancool-ai-monetization-five-paths-review-10294689',
+  'aq37377-78357066',
+  'guojifanbill-36411965',
+  // 长帖串联形式 1 篇（三种形式全覆盖）
+  'stringers_cn-40219060',
+]);
+
+export type PickIndexState = 'index' | 'batch-pending' | 'thin';
+
+export function pickIndexState(pick: PickItem): PickIndexState {
+  if ((pick.charCount || 0) < PICK_INDEX_MIN_CHARS) return 'thin';
+  if (PICK_INDEX_BATCH === null || PICK_INDEX_BATCH.has(pick.slug)) return 'index';
+  return 'batch-pending';
+}
+
+export function isPickIndexable(pick: PickItem): boolean {
+  return pickIndexState(pick) === 'index';
+}
+
+/** 可索引精选（与 allPicks() 同序，publishedAt 降序）；sitemap 与落地页热读位使用 */
+export function indexablePicks(): PickItem[] {
+  return sortedPicks().filter(isPickIndexable);
 }
 
 /* ------------------------------------------------------------------ 检索 / 排序 / 分页 */

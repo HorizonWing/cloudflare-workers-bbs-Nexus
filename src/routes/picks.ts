@@ -9,6 +9,7 @@ import {
   adjacentPicks,
   getPickBodyHtml,
   getPickBySlug,
+  isPickIndexable,
   listPicks,
   pickStats,
   pickToc,
@@ -72,10 +73,14 @@ get('/picks', (ctx) => {
 
   // 落地页推荐区：首推取互动分（赞 + 收藏×2 + 转发）最高的 1 篇，其后 3 篇作热门侧卡；
   // 与「最新」排序解耦，所以首推标签写「编辑热读」而不是「最新」。
+  // 只推可索引的精选（lib/picks.ts 索引门禁）：首屏主推不指向 noindex 页，并把入口权重给到样本页；
+  // 在互动分前 24 名里取过门禁的前 4 篇。
   let featured: PickItem | null = null;
   let trending: PickItem[] = [];
   if (isLanding) {
-    const hot = listPicks({ sort: 'popular', pageSize: PICKS_FEATURED_SLOTS }).items;
+    const hot = listPicks({ sort: 'popular', pageSize: 24 })
+      .items.filter((item) => isPickIndexable(item))
+      .slice(0, PICKS_FEATURED_SLOTS);
     featured = hot[0] ?? null;
     trending = hot.slice(1).filter((item) => item.slug !== featured?.slug).slice(0, 3);
   }
@@ -105,4 +110,28 @@ get('/picks/:slug', (ctx) => {
       toc: pickToc(pick),
     }),
   );
+});
+
+/* ------------------------------------------------------------------ 原帖原文（按需加载） */
+
+/**
+ * 原文不进详情页 SSR HTML（控制重复正文）；展开折叠时由 public/picks.js 取这里的纯文本。
+ * JSON 端点：noindex + 短缓存；未知 slug → 404 JSON。
+ */
+get('/picks/:slug/original', (ctx) => {
+  const slug = (ctx.params.slug || '').trim();
+  const pick = getPickBySlug(slug);
+  if (!pick) {
+    return new Response(JSON.stringify({ ok: false, error: 'not_found' }), {
+      status: 404,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'x-robots-tag': 'noindex' },
+    });
+  }
+  return new Response(JSON.stringify({ ok: true, slug: pick.slug, text: pick.originalText }), {
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'public, max-age=3600',
+      'x-robots-tag': 'noindex',
+    },
+  });
 });

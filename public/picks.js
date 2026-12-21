@@ -134,6 +134,35 @@
     });
   });
 
+  /* ---------------------------------------------------------------- 详情：原帖原文按需加载 */
+
+  // 原文不进 SSR HTML；首次展开折叠时从 /picks/:slug/original 取纯文本（textContent 写入，无注入面）。
+  var originalBox = detail.querySelector('[data-picks-original]');
+  if (originalBox && typeof window.fetch === 'function') {
+    var originalSrc = originalBox.getAttribute('data-picks-original-src');
+    var originalTarget = originalBox.querySelector('[data-picks-original-text]');
+    var originalLoaded = false;
+    originalBox.addEventListener('toggle', function () {
+      if (!originalBox.open || originalLoaded || !originalSrc || !originalTarget) return;
+      originalLoaded = true;
+      window
+        .fetch(originalSrc, { headers: { Accept: 'application/json' } })
+        .then(function (res) {
+          return res.ok ? res.json() : null;
+        })
+        .then(function (data) {
+          if (!data || typeof data.text !== 'string' || !data.text.trim()) {
+            originalLoaded = false;
+            return;
+          }
+          originalTarget.textContent = data.text;
+        })
+        .catch(function () {
+          originalLoaded = false;
+        });
+    });
+  }
+
   /* ---------------------------------------------------------------- 详情：目录高亮 */
 
   var tocLinks = Array.prototype.slice.call(detail.querySelectorAll('.picks-toc-link'));

@@ -12,6 +12,7 @@ import type { Ctx } from '../types';
 import {
   formatPickCount,
   formatPickDate,
+  isPickIndexable,
   pickInitials,
   pickPath,
   type PickFacet,
@@ -28,7 +29,7 @@ import { icon } from './ui';
 /* ------------------------------------------------------------------ 本地文案 */
 
 const zh = {
-  eyebrow: 'DollarDance · 出海精选',
+  eyebrow: 'X 长文 · 中文精读',
   title: '出海精选',
   pageTitle: '出海精选',
   shortName: '出海精选',
@@ -37,7 +38,6 @@ const zh = {
   statPicks: '篇精选',
   statAuthors: '位作者',
   statCategories: '个主题',
-  noteSource: '内容数据来源：DollarDance 出海精选（dollardance.app/picks）',
   noteUpdated: '更新于',
   seoDesc: (n: number) =>
     `出海精选：精选 X（Twitter）平台上海外增长、SEO 获客、产品构建与独立开发领域的高质量长文与长帖，提供中文精读、核心要点、原作者与原帖直达，共 ${n} 篇，持续更新。`,
@@ -99,10 +99,11 @@ const zh = {
   toc: '目录',
   tocCount: (n: number) => `目录 · ${n} 节`,
   originalToggle: '查看作者原帖文字',
+  originalHint: '原文在展开时按需加载，也可以直接到 X 原帖查看：',
   sourceLabel: '原作者与来源',
   followOnX: (handle: string) => `去 X 关注 @${handle}`,
   sourceNote:
-    '内容数据来源：DollarDance（dollardance.app/picks）。原文与译文版权归原作者及原平台所有，本站仅作学习索引与中文精读摘录；欢迎前往 X 查看原帖并关注作者。',
+    '原文与译文版权归原作者及原平台所有，本站仅作学习索引与中文精读摘录；欢迎前往 X 查看原帖并关注作者。',
   verified: '已认证',
   followers: (n: number) => `${formatPickCount(n)} 位关注者`,
   railLabelArticle: '文章侧栏',
@@ -121,7 +122,7 @@ const zh = {
 };
 
 const en: typeof zh = {
-  eyebrow: 'DollarDance · Picks',
+  eyebrow: 'X long-form · Close readings',
   title: 'Picks',
   pageTitle: 'Picks',
   shortName: 'Picks',
@@ -130,7 +131,6 @@ const en: typeof zh = {
   statPicks: 'picks',
   statAuthors: 'authors',
   statCategories: 'topics',
-  noteSource: 'Source: DollarDance Picks (dollardance.app/picks)',
   noteUpdated: 'Updated',
   seoDesc: (n: number) =>
     `Picks: curated long-form posts from X on going global, growth, SEO, product building and indie hacking — Chinese close readings, key points, original authors and source links. ${n} picks and counting.`,
@@ -192,10 +192,11 @@ const en: typeof zh = {
   toc: 'Contents',
   tocCount: (n: number) => `Contents · ${n} sections`,
   originalToggle: "Read the author's original text",
+  originalHint: 'The original text loads on demand, or read it on X: ',
   sourceLabel: 'Author & source',
   followOnX: (handle: string) => `Follow @${handle} on X`,
   sourceNote:
-    'Data source: DollarDance (dollardance.app/picks). Original posts and Chinese close readings remain the property of their authors and platforms; this page is a study index. Please read the original on X and follow the author.',
+    'Original posts and Chinese close readings remain the property of their authors and platforms; this page is a study index. Please read the original on X and follow the author.',
   verified: 'Verified',
   followers: (n: number) => `${formatPickCount(n)} followers`,
   railLabelArticle: 'Article sidebar',
@@ -217,6 +218,27 @@ type PicksCopy = typeof zh;
 
 const LANGUAGE_FALLBACK: Record<string, string> = { zh: '中文原帖', en: '英文精读' };
 const FORMAT_FALLBACK: Record<string, string> = { article: 'X 长文', thread: '长帖串联', post: '单帖精选' };
+
+/* ------------------------------------------------------------------ <head> 微调（仅 Picks 视图） */
+
+const ROBOTS_NOFOLLOW = '<meta name="robots" content="noindex,nofollow" />';
+const ROBOTS_FOLLOW = '<meta name="robots" content="noindex,follow" />';
+const CANONICAL_LINE_RE = /\n<link rel="canonical" href="[^"]*" \/>/;
+
+/**
+ * 不改 layout()（全站 CRITICAL 符号），只在 Picks 页面对其 <head> 输出做两处微调：
+ *   - follow：layout() 的 noindex 固定带 nofollow；精选的参数页 / 样本外详情页要保留 follow，
+ *     让页内链接继续把权重传给可索引的精选与论坛页；
+ *   - dropCanonical：非落地页的 canonical 被 layout() 固定指向 /picks（跨页 canonical），
+ *     与 noindex 互相矛盾，整行去掉。详情页的 canonical 是自指的，不需要去。
+ * 依赖 layout() 的现有输出格式（robots meta 与 canonical link 各占一行）。
+ */
+function patchHead(html: string, opts: { follow: boolean; dropCanonical: boolean }): string {
+  let out = html;
+  if (opts.follow) out = out.replace(ROBOTS_NOFOLLOW, ROBOTS_FOLLOW);
+  if (opts.dropCanonical) out = out.replace(CANONICAL_LINE_RE, '');
+  return out;
+}
 
 /* ------------------------------------------------------------------ 视图数据类型 */
 
@@ -297,7 +319,11 @@ function byline(pick: PickItem): string {
 function tagLinks(pick: PickItem, limit = 0): string {
   const tags = limit > 0 ? pick.tags.slice(0, limit) : pick.tags;
   return tags
-    .map((tag) => `<a class="pick-tag" href="/picks?q=${e(encodeURIComponent(tag))}">#${e(tag)}</a>`)
+    // 标签筛选页是 noindex 的站内搜索页，加 nofollow 不把内链权重花在它上面（用户照常可点）
+    .map(
+      (tag) =>
+        `<a class="pick-tag" href="/picks?q=${e(encodeURIComponent(tag))}" rel="nofollow">#${e(tag)}</a>`,
+    )
     .join('');
 }
 
@@ -438,9 +464,13 @@ export function picksListPage(ctx: Ctx, data: PicksListData): string {
       <p class="picks-masthead-deck">${e(L.deck)}</p>
     </div>
     <div class="picks-masthead-stats">${statsHtml}</div>
-    <p class="picks-masthead-note">${e(L.noteSource)}${
-      updatedText ? ` · ${e(L.noteUpdated)} <time datetime="${e(stats.updatedAt)}">${e(updatedText)}</time>` : ''
-    }</p>
+    ${
+      updatedText
+        ? `<p class="picks-masthead-note">${e(L.noteUpdated)} <time datetime="${e(stats.updatedAt)}">${e(
+            updatedText,
+          )}</time></p>`
+        : ''
+    }
   </header>`;
 
   /* ---------- Landing 推荐区（仅无筛选落地页） ---------- */
@@ -602,7 +632,7 @@ export function picksListPage(ctx: Ctx, data: PicksListData): string {
     ? `<div class="picks-tag-cloud">${stats.topTags
         .map(
           (tag) =>
-            `<a class="pick-tag" href="/picks?q=${e(encodeURIComponent(tag.name))}">#${e(tag.name)}<span class="pick-tag-count">${
+            `<a class="pick-tag" href="/picks?q=${e(encodeURIComponent(tag.name))}" rel="nofollow">#${e(tag.name)}<span class="pick-tag-count">${
               tag.count
             }</span></a>`,
         )
@@ -611,7 +641,7 @@ export function picksListPage(ctx: Ctx, data: PicksListData): string {
   const authorRows = stats.topAuthors
     .map(
       (author) =>
-        `<a class="picks-author-row" href="/picks?q=${e(encodeURIComponent(author.handle || author.name))}">${monogram(
+        `<a class="picks-author-row" href="/picks?q=${e(encodeURIComponent(author.handle || author.name))}" rel="nofollow">${monogram(
           author.name,
           'picks-author-avatar',
         )}<span class="picks-author-meta"><span class="picks-author-name">${e(author.name)}</span><span class="picks-author-sub">@${e(
@@ -701,15 +731,19 @@ export function picksListPage(ctx: Ctx, data: PicksListData): string {
     ],
   };
 
-  return layout(ctx, {
+  // 非落地页（筛选 / 排序 / 分页 / 搜索）一律 noindex,follow：参数组合页不参与索引，但保留 follow，
+  // 页内卡片与侧栏链接继续把权重传给可索引的精选；layout() 对这些页面固定输出跨页 canonical（→ /picks），
+  // 与 noindex 互相矛盾，整行去掉（见 patchHead）。
+  const html = layout(ctx, {
     body,
     title: L.pageTitle,
     description,
     active: 'picks',
     wide: true,
-    noindex: !!query.q,
+    noindex: !isLanding,
     jsonLd,
   });
+  return isLanding ? html : patchHead(html, { follow: true, dropCanonical: true });
 }
 
 /* ------------------------------------------------------------------ 详情页 */
@@ -795,9 +829,9 @@ export function pickDetailPage(ctx: Ctx, data: PickDetailData): string {
     ? `<h2 class="picks-tldr-sub">${e(L.takeawaysTitle)}</h2>
       <ul class="picks-keypoints picks-takeaways">${pick.takeaways.map((item) => `<li>${e(item)}</li>`).join('')}</ul>`
     : '';
+  /* 速读框不再重复摘要（标题下的 deck 已是同一段 summary），只放要点与可带走的做法 */
   const tldr = `<section class="picks-tldr" aria-labelledby="picks-tldr-label">
     <div class="picks-tldr-label" id="picks-tldr-label">${icon('sparkles', 14)}${e(L.tldrLabel)}</div>
-    <p class="picks-tldr-text">${e(pick.summary)}</p>
     ${keyPoints}
     ${takeaways}
   </section>`;
@@ -819,12 +853,18 @@ export function pickDetailPage(ctx: Ctx, data: PickDetailData): string {
   /* ---------- 正文（可信 HTML，直接插入） ---------- */
   const prose = `<div class="picks-prose">${bodyHtml}</div>`;
 
-  /* ---------- 原帖原文折叠 ---------- */
-  const originalText = pick.originalText.trim();
-  const original = originalText
-    ? `<details class="picks-original">
+  /* ---------- 原帖原文折叠（按需加载） ----------
+   * 原文不进 SSR HTML：页面正文以中文精读为主，避免被原帖复本占满（重复正文占比）；
+   * 展开时由 public/picks.js 从 /picks/:slug/original 取纯文本（textContent 写入，无注入面）；
+   * 无 JS 时保留 X 原帖直达作为兜底。 */
+  const hasOriginal = pick.originalText.trim().length > 0;
+  const originalHintHtml = `<p class="picks-original-hint">${e(L.originalHint)}${
+    sourceUrl ? ` <a href="${e(sourceUrl)}" target="_blank" rel="noopener noreferrer nofollow">${e(L.viewSource)}</a>` : ''
+  }</p>`;
+  const original = hasOriginal
+    ? `<details class="picks-original" data-picks-original data-picks-original-src="${e(pickPath(pick.slug))}/original">
     <summary>${icon('quote', 14)}${e(L.originalToggle)}</summary>
-    <div class="picks-original-text" lang="${pick.language === 'zh' ? 'zh-CN' : 'en'}">${e(originalText)}</div>
+    <div class="picks-original-text" lang="${pick.language === 'zh' ? 'zh-CN' : 'en'}" data-picks-original-text>${originalHintHtml}</div>
   </details>`
     : '';
 
@@ -1008,12 +1048,16 @@ export function pickDetailPage(ctx: Ctx, data: PickDetailData): string {
   ];
   const jsonLd: Record<string, unknown> = { '@context': 'https://schema.org', '@graph': graph };
 
-  return layout(ctx, {
+  // 索引门禁（lib/picks.ts pickIndexState）：样本外 / 精读过短的详情页 noindex,follow——
+  // 保留 follow 让上下篇与延伸阅读继续传权重；canonical 是自指的（article.url = 本页），不构成跨页矛盾，保留。
+  const indexable = isPickIndexable(pick);
+  const html = layout(ctx, {
     body,
     title: pick.title,
     description: pick.summary,
     active: 'picks',
     wide: true,
+    noindex: !indexable,
     article: {
       url: articleUrl,
       publishedAt: publishedTs,
@@ -1025,6 +1069,7 @@ export function pickDetailPage(ctx: Ctx, data: PickDetailData): string {
     },
     jsonLd,
   });
+  return indexable ? html : patchHead(html, { follow: true, dropCanonical: false });
 }
 
 /** 采集时间展示（UTC YYYY/MM/DD）；空值返回空串 */

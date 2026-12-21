@@ -54,7 +54,7 @@ export function header(ctx: Ctx, activeKey?: string): string {
   const picksMenu =
     ctx.locale === 'zh-CN'
       ? {
-          kicker: 'DollarDance · 出海精选',
+          kicker: 'X 长文 · 中文精读',
           featureTitle: '把一线出海实战，读成可复用的方法。',
           featureDesc: 'X 长文与长帖的中文精读、要点提炼，直达原作者。',
           featureCta: '浏览全部精选',
@@ -74,7 +74,7 @@ export function header(ctx: Ctx, activeKey?: string): string {
           ],
         }
       : {
-          kicker: 'DollarDance · Picks',
+          kicker: 'X long-form · Close readings',
           featureTitle: 'Field notes from builders going global.',
           featureDesc: 'Close readings and key points from X long-form posts, with the original authors one click away.',
           featureCta: 'Browse all picks',
