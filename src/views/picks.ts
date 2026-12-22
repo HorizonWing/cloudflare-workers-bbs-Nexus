@@ -15,6 +15,7 @@ import {
   isPickIndexable,
   pickInitials,
   pickPath,
+  pickStats,
   type PickFacet,
   type PickItem,
   type PickListQuery,
@@ -61,6 +62,7 @@ const zh = {
   found: (n: number) => `找到 ${n} 篇`,
   pageN: (n: number) => `第 ${n} 页`,
   indexAll: '全部精选',
+  homeMore: (n: number) => `全部 ${n} 篇精选`,
   indexFiltered: '筛选结果',
   indexCount: (n: number) => `共 ${n} 篇`,
   emptyTitle: '没有找到匹配的精选',
@@ -154,6 +156,7 @@ const en: typeof zh = {
   found: (n: number) => `${n} picks found`,
   pageN: (n: number) => `Page ${n}`,
   indexAll: 'All picks',
+  homeMore: (n: number) => `All ${n} picks`,
   indexFiltered: 'Filtered results',
   indexCount: (n: number) => `${n} picks`,
   emptyTitle: 'No picks match your filters',
@@ -745,6 +748,33 @@ export function picksListPage(ctx: Ctx, data: PicksListData): string {
     jsonLd,
   });
   return isLanding ? html : patchHead(html, { follow: true, dropCanonical: true });
+}
+
+/* ------------------------------------------------------------------ 首页横条 */
+
+/**
+ * 首页「出海精选」横条：3 张侧卡式精选卡 + 全部精选入口（放在帖子列表 tabs 上方）。
+ * 只放可索引的精选（routes/home.ts 已按索引门禁筛选），让首页这个全站权重最高的页面把内链给到样本页。
+ * 卡片复用 featureCard 的侧卡形态与 .picks-feature-card 样式，外层样式见 app.css 的 .picks-home*。
+ */
+export function picksHomeBand(ctx: Ctx, picks: PickItem[]): string {
+  if (!picks.length) return '';
+  const L: PicksCopy = ctx.locale === 'zh-CN' ? zh : en;
+  const stats = pickStats();
+  const cards = picks
+    .map((item) =>
+      featureCard(item, { lead: false, tone: toneOf(stats, item.category), lang: languageLabel(stats, item.language), L }),
+    )
+    .join('');
+  return `<section class="picks-home" aria-labelledby="picks-home-title">
+    <div class="picks-home-head">
+      <h2 class="picks-home-title" id="picks-home-title">${icon('sparkles', 15)}<span>${e(L.shortName)}</span><span class="picks-home-kicker">${e(
+        L.featureKicker,
+      )}</span></h2>
+      <a class="picks-home-more" href="/picks">${e(L.homeMore(stats.total))}${icon('chevronRight', 13)}</a>
+    </div>
+    <div class="picks-home-grid">${cards}</div>
+  </section>`;
 }
 
 /* ------------------------------------------------------------------ 详情页 */

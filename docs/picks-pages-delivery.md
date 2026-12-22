@@ -100,6 +100,11 @@ Header 菜单展开效果：[桌面 mega menu](./screenshots/picks/header-menu.p
   - 落地页「编辑热读」只推可索引的精选；sitemap 只放 `/picks` + 样本页（priority 0.8 → 0.6）。
   - 原帖原文不再进 SSR HTML：新增 `GET /picks/:slug/original`（JSON，`X-Robots-Tag: noindex`），`public/picks.js` 在首次展开折叠时按需加载；无 JS 时保留 X 原帖直达。
   - 验证：`npm run typecheck` exit 0；本地 `wrangler dev` 逐项核对 robots / canonical / sitemap / JSON 端点 / 既有路由回归（见手册 §7）。影响分析：`picksListPage`、`pickDetailPage` 均 LOW。
+
+- **2026-12-22（首页横条）**：首页不再只有帖子——tabs 上方新增「出海精选 · 编辑热读」横条：3 张侧卡式精选卡 + 「全部 N 篇精选」入口。
+  - `src/views/picks.ts` 导出 `picksHomeBand`（复用 `featureCard` 侧卡与 `.picks-feature-card` 样式）；`src/views/pages.ts` 的 `homePage` 仅在第 1 页渲染；`src/routes/home.ts` 按 `/picks` 落地页同一规则取过索引门禁的前 3 篇，首页内链直达样本页。
+  - 样式 `.picks-home*`：桌面三卡一行；≤1100px 改横向滑动（scroll-snap）；≤720px 隐藏「编辑热读」小标保证入口完整。
+  - 验证：`npm run typecheck` exit 0；CDP 设备模拟 390 / 1440 均无横向溢出（`scrollWidth === innerWidth`），入口链接右缘在容器内。影响分析：`homePage` LOW。
 - **2026-12-22（设计精修）**：`/picks` 与 `/picks/:slug` 的尺寸刻度对齐首页 / 板块 / 帖子页，解决「字体太大、整体不协调」。
   - 容器与栅格：页面最大宽 1220 → **1160**（与 Header `.container` 对齐）；侧栏 282 → **296**、间距 36 → **26**（同 `.shell.has-sidebar`）；详情页文章栏与侧栏间距 52 → 48，去掉内部 1120 的二次限宽。
   - 列表页字号：刊头标题 76 → **38**（衬线 400）、导语 16.5 → 14.5、统计数字 42 → 26；首推主卡标题 44 → 26、摘要 15.5 → 14、要点 13；侧卡标题 19 → 16；卡片标题 25 → **18**（衬线 500，原 600 在 Songti 下渲染为粗体）；索引标题 28/600 → 15.5/500（同 `.card-head h2`）。

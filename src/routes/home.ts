@@ -14,6 +14,7 @@ import { aboutPage, categoriesPage, categoryPage, errorPage, homePage, searchPag
 import { parseIntParam } from '../lib/utils';
 import { renderMarkdown } from '../lib/markdown';
 import { searchTopics } from '../lib/search';
+import { isPickIndexable, listPicks } from '../lib/picks';
 
 get('/', async (ctx) => {
   if (!(await hasUsers(ctx.env))) return ctx.redirect('/setup');
@@ -30,6 +31,10 @@ get('/', async (ctx) => {
     popularTags(ctx.env, 12, ctx.user),
   ]);
   const sidebar = await buildSidebar(ctx, categories, trending, siteStats, tags);
+  // 首页「出海精选」横条：与 /picks 落地页同一规则（互动分前 24 名里过索引门禁的前 3 篇），只链可索引页
+  const homePicks = listPicks({ sort: 'popular', pageSize: 24 })
+    .items.filter(isPickIndexable)
+    .slice(0, 3);
 
   const html = homePage(ctx, {
     categories,
@@ -40,6 +45,7 @@ get('/', async (ctx) => {
     sort,
     announcement: ctx.settings.announcement || '',
     sidebar,
+    picks: homePicks,
   });
   return ctx.html(html);
 });

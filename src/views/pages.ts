@@ -5,6 +5,8 @@ import { categoryDesc, categoryName, formatDate, formatDateTime, formatRelative,
 import { escapeHtml as e, plainText, topicPath } from '../lib/utils';
 import { avatar, catChip, csrfField, emptyState, icon, pagination, roleBadge, topicRow } from './ui';
 import { layout } from './layout';
+import { picksHomeBand } from './picks';
+import type { PickItem } from '../lib/picks';
 import { enabledProviders } from '../lib/oauth';
 import { imgbedEnabled } from '../lib/imgbed';
 import { effectiveVisibility, visibilityLabelKey, type Visibility } from '../lib/visibility';
@@ -38,6 +40,8 @@ export function homePage(
     sort: string;
     announcement?: string;
     sidebar: string;
+    /** 首页横条用的出海精选（已按索引门禁筛选，最多 3 篇）；缺省不渲染 */
+    picks?: PickItem[];
   },
 ): string {
   const tabs = [
@@ -65,6 +69,7 @@ export function homePage(
       : ''
   }
   <h1 class="visually-hidden">${e(ctx.siteName)} · ${e(siteTagline(ctx))}</h1>
+  ${data.page === 1 ? picksHomeBand(ctx, data.picks ?? []) : ''}
   <div class="feed-head">
     <div class="tabs">
       ${tabs

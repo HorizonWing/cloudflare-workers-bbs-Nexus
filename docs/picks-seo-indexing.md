@@ -15,6 +15,7 @@
 - 列表页 `/picks` 落地态可索引；所有带参数的列表变体（`page / language / format / sort / category / q`）一律 `noindex,follow`，并去掉 `layout()` 固定输出的跨页 canonical（`src/views/picks.ts` 的 `patchHead`）。
 - 标签 / 作者筛选链接加 `rel="nofollow"`（它们指向 noindex 的站内搜索页）。
 - 落地页「编辑热读」只推可索引的精选（互动分前 24 名里过门禁的前 3 篇：1 首推 + 2 侧卡），首屏主推不再指向 noindex 页。
+- 首页横条：首页 tabs 上方放同一规则选出的 3 张可索引精选卡 + 全部精选入口（仅第 1 页渲染），把首页的内链给到样本页；≤1100px 横向滑动。
 - 原帖原文不再进 SSR HTML：展开时由 `public/picks.js` 从 `/picks/:slug/original`（JSON，`X-Robots-Tag: noindex`）取纯文本；可索引页的正文因此只剩精读 + 要点。
 - `layout()` 未改动（全站 CRITICAL 符号）；robots / canonical 的调整只在 Picks 视图输出上做。
 
